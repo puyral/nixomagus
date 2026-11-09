@@ -77,7 +77,7 @@ let
     homeassistant = ./homeassistant;
     pi-ops-redirect = ./pi-ops-redirect;
     music-assistant = ./music-assistant;
-    remoteDarktable = ./remote-darktable;
+    remoteStudio = ./remote-studio;
 
     # nixpkgs >= 26.11 ships a first-party `programs.mango` module, so the
     # remote one from the mango flake is no longer imported (it would

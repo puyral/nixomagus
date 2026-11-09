@@ -40,6 +40,7 @@ let
     ssh = ./ssh;
     starship = ./starship;
     sway = ./sway;
+    remoteStudio = ./remote-studio;
     systemd-services = ./systemd-services;
     tmux = ./tmux;
     vscode = ./vscode;

@@ -24,7 +24,7 @@
     incus.enable = true;
     acme.enable = true;
 
-    remoteDarktable.enable = true;
+    remoteStudio.enable = true;
   };
   services.ollama.package = pkgs-unstable.ollama-rocm;
   networking.nginx.enable = true;
