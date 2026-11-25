@@ -20,6 +20,7 @@ in
 
   sops.secrets.simon_password_hash = {
     sopsFile = ./password.sops-secret.yaml;
+    neededForUsers = true;
   };
 
   # https://github.com/V4bel/dirtyfrag
