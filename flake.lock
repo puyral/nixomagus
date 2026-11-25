@@ -549,11 +549,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793992481,
-        "narHash": "sha256-ZmbxoM2alBMKchA7rApb1OGaa5R6Gb2zd9cKjObO+ug=",
+        "lastModified": 1795537343,
+        "narHash": "sha256-B54MYPJuYHJOQBxFrv25eRTRjnviqcHdv7n6RreS/XM=",
         "ref": "refs/heads/master",
-        "rev": "47e1a5e50310324eb9702ee61aeca68b65cafecb",
-        "revCount": 30,
+        "rev": "fd874722bbb074aa4b8718fb0e9696944fddbb52",
+        "revCount": 32,
         "type": "git",
         "url": "https://git.puyral.fr/personal/pi-subagent-control"
       },
