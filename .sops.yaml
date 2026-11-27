@@ -55,7 +55,7 @@ creation_rules:
     age:
     - *dynas
 
-  - path_regex: configuration/dynas/services/forgejo-runner/.*\.sops-secret\..*$
+  - path_regex: configuration/dynas/services/forgejo-runner/.*\.sops-secret.*$
     pgp: *gpg
     age:
     - *dynas

@@ -11,7 +11,8 @@ in
     runners.dynas = {
       enable = true;
       url = "https://git.puyral.fr";
-      tokenFile = ./token.sops-secret.env;
+      uuid = "da046bfe-5dce-409e-a64f-d29f008e2c98";
+      tokenFile = ./token.sops-secret;
       labels = [ "self-hosted:host" ];
       hostPackages = with pkgs; [
         bash
