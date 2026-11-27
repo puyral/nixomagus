@@ -55,6 +55,12 @@ creation_rules:
     age:
     - *dynas
 
+  - path_regex: configuration/dynas/services/forgejo-runner/.*\.sops-secret\..*$
+    pgp: *gpg
+    age:
+    - *dynas
+    - *sandbox-host # temporary: allows editing from the sandbox VM
+
   - path_regex: .*\.sops-secret\..*$
     pgp: *gpg
     age:

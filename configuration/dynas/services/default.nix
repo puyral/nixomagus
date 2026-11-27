@@ -12,6 +12,7 @@ in
   imports = [
     ./filesharing.nix
     ./photos.nix
+    ./forgejo-runner
     ./backup
     ./ai.nix
   ];
