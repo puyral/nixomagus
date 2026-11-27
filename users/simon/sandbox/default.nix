@@ -25,6 +25,10 @@
   extra = {
     jail.enable = true;
 
+    # The grafanactl credentials are not encrypted to the sandbox-simon age
+    # key (see .sops.yaml), so sops-nix fails to decrypt them here.
+    grafanactl.enable = false;
+
     llm-clients = {
       enable = true;
     };
