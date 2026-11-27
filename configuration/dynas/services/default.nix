@@ -12,7 +12,6 @@ in
   imports = [
     ./filesharing.nix
     ./photos.nix
-    ./github
     ./backup
     ./ai.nix
   ];
