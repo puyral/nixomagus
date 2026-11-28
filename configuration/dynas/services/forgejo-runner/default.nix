@@ -8,11 +8,11 @@ in
 {
   extra.forgejo-runners = {
     enable = true;
-    runners.dynas = {
+    runners.dynas-personnal = {
       enable = true;
       url = "https://git.puyral.fr";
-      uuid = "da046bfe-5dce-409e-a64f-d29f008e2c98";
-      tokenFile = ./token.sops-secret;
+      uuid = "a08f5bc9-3089-4aa4-b0ac-1c55bd1cf3a6";
+      tokenFile = ./personnal-token.sops-secret;
       labels = [ "self-hosted:host" ];
       hostPackages = with pkgs; [
         bash

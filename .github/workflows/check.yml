@@ -5,7 +5,7 @@ on:
 
 jobs:
   check:
-    runs-on: self-hosted:host
+    runs-on: self-hosted
 
     steps:
     - name: Checkout repository
