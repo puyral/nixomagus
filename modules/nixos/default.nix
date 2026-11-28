@@ -71,6 +71,7 @@ let
     incus = ./incus;
     audioCpp = ./audioCpp;
     forgejo = ./forgejo;
+    forgejo-runner = ./forgejo-runner;
     copyparty = ./copyparty;
     mosquitto = ./mosquitto;
     homeassistant = ./homeassistant;
