@@ -10,8 +10,9 @@
     sops.secrets =
       let
         base = {
-        sopsFile = ./ssh.sops-secret.yaml;
-        format = "yaml";};
+          sopsFile = ./ssh.sops-secret.yaml;
+          format = "yaml";
+        };
       in
       {
         syncoid-ssh-key = base // {

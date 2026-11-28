@@ -24,16 +24,16 @@
     flake-parts.lib.mkFlake { inherit inputs; } (attrs: {
       imports = [
         inputs.treefmt-nix.flakeModule
-          inputs.rust-flake.flakeModules.default
-          inputs.rust-flake.flakeModules.nixpkgs
+        inputs.rust-flake.flakeModules.default
+        inputs.rust-flake.flakeModules.nixpkgs
       ];
       perSystem = { pkgs, self', ... }: {
 
         treefmt.programs = {
           nixfmt.enable = true;
-      rustfmt.enable = true;
+          rustfmt.enable = true;
         };
-        
+
         devShells.default = pkgs.mkShell {
           inputsFrom = [ self'.devShells.rust ];
         };
