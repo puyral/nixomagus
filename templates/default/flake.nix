@@ -2,7 +2,7 @@
   description = "default flake";
 
   inputs = {
-    nixpkgs.url = "nixpkgs";
+    nixpkgs.url = "nixpkgs/nixos-unstable";
 
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
@@ -12,7 +12,6 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
   };
 
   outputs =
@@ -34,6 +33,5 @@
         "aarch64-linux"
         "aarch64-darwin"
       ];
-
     });
 }
