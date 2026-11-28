@@ -21,7 +21,8 @@ in
   config.services.smartd = lib.mkIf enabled {
     enable = true;
     defaults = {
-      monitored = "-a -o on -s (S/../.././02|L/../../1/02)";
+      # -n standby: don't poll disks that are spun down (hd-idle), CHECK POWER MODE won't wake them
+      monitored = "-a -o on -s (S/../.././02|L/../../1/02) -n standby";
     };
     devices =
       let

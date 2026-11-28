@@ -1,5 +1,6 @@
 {
   config,
+  pkgs,
   pkgs-unstable,
   ...
 }:
@@ -105,7 +106,7 @@ in
 
         # Toshiba 3TB
         "wwn-0x5000039fc0c49a69"
-        "wwn-0x5000039fc0c49d0f"
+        #"wwn-0x5000039fc0c49d0f" # dead 2026-11-16
         "wwn-0x5000039fc0c4836a"
         "wwn-0x5000039fc0c49909"
 
@@ -114,10 +115,8 @@ in
         "wwn-0x5000c500e8fb3c9a"
         "wwn-0x5000c500e8fb44a1"
         "wwn-0x5000c500e8fb8de4"
-        "wwn-0x5000c500e95106dc" # spare
-
-        # 10TB toshiba
-        # "wwn-0x5000039b38d17cf2"
+        "wwn-0x5000c500e95106dc" # old spare
+        "wwn-0x5000c5011515497e" # 2026-11-27, new spare
       ];
     };
 
@@ -159,7 +158,7 @@ in
     };
 
     music-assistant = {
-      enable = true;
+      enable = false;
       musicDir = "${zeno}/media/music";
       snapcast = {
         subdomain = "snapcast";
@@ -193,6 +192,12 @@ in
     watchtower.enable = false;
   };
   services.ollama.package = pkgs-unstable.ollama-vulkan;
+
+  # spin down the idle hot spare: drive-internal standby timer (120 x 5s = 10 min idle)
+  # ZFS wakes it automatically when it is needed; smartd skips it thanks to -n standby
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN}=="0x5000c5011515497e", RUN+="${pkgs.hdparm}/bin/hdparm -S 220 /dev/%k"
+  '';
 
   networking = {
     nat = {

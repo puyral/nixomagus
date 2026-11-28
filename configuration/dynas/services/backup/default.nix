@@ -9,19 +9,17 @@
 
     sops.secrets =
       let
+        base = {
         sopsFile = ./ssh.sops-secret.yaml;
-        format = "yaml";
-
+        format = "yaml";};
       in
       {
-        syncoid-ssh-key = {
-          inherit sopsFile format;
+        syncoid-ssh-key = base // {
           key = "private";
           owner = config.services.syncoid.user;
         };
 
-        backup-datase-passphrase = {
-          inherit sopsFile format;
+        backup-datase-passphrase = base // {
           key = "dataset_passphrase";
           owner = config.services.syncoid.user;
         };

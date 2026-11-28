@@ -60,8 +60,15 @@
         "0a:00.0" # : Intel I211 1GbE (Fixes SSH stability if connected here)
         "0c:00.0" # : LSI SAS2008 (Enterprise storage controllers crash if suspended)
         "02:00.0" # : AMD USB Controller (Keep USB active for NanoKVM input)
-        "10:00.0" # : GPU.
       ];
+
+      # --- GPU: never runtime-suspend ---
+      # The B580 wedges when it wakes from runtime suspend (forcewake MMIO returns
+      # 0xFFFFFFFF, display dies until reboot). The DENYLIST is not enough for it:
+      # DENYLIST only tells TLP to not manage the device, which leaves the kernel
+      # default (auto, since xe self-enables runtime PM). RUNTIME_PM_DISABLE actually
+      # writes power/control=on so the GPU never sleeps.
+      "RUNTIME_PM_DISABLE" = "10:00.0"; # : Intel Arc B580
 
       # --- CPU Power Saving ---
       # For a NAS, we want efficiency.

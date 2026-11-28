@@ -1,7 +1,6 @@
 {
   pkgs,
   pkgs-unstable,
-  pkgs-node,
   pkgs-self,
   config,
   lib,
@@ -49,7 +48,7 @@ in
 
       llama-swap = {
         enable = true;
-        llamaCppPackage = pkgs-node.llama-cpp-vulkan;
+        llamaCppPackage = pkgs-unstable.llama-cpp-vulkan;
         ttl = 300;
         models = [
           {
