@@ -6,7 +6,8 @@
 }:
 let
   cfg = config.extra.forgejo-runners;
-  name = "forgejo-runners";
+  # Container name must keep "ve-${name}" under 16 chars (Linux IFNAMSIZ limit)
+  name = "fj-runners";
   enabled = lib.filterAttrs (_: r: r.enable) cfg.runners;
   enable = cfg.enable && enabled != { };
 
@@ -20,15 +21,12 @@ let
     rname: r: containerConfig:
     let
       configFile = settingsFormat.generate "forgejo-runner-${rname}.yaml" (
-        lib.mkMerge [
-          {
-            server.connections.${rname} = {
-              inherit (r) url uuid labels;
-              token_url = "file:${containerConfig.sops.secrets."forgejo-runner/${rname}".path}";
-            };
-          }
-          r.settings
-        ]
+        lib.recursiveUpdate {
+          server.connections.${rname} = {
+            inherit (r) url uuid labels;
+            token_url = "file:$CREDENTIALS_DIRECTORY/token";
+          };
+        } r.settings
       );
     in
     {
@@ -45,6 +43,7 @@ let
         User = "forgejo-runner";
         StateDirectory = "forgejo-runner";
         WorkingDirectory = "/var/lib/forgejo-runner";
+        LoadCredential = "token:${containerConfig.sops.secrets."forgejo-runner/${rname}".path}";
         ExecStart = "${lib.getExe cfg.package} daemon --config ${configFile}";
         # The runner might fail when the Forgejo instance is restarted during upgrade.
         Restart = "on-failure";

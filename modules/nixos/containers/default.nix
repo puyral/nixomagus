@@ -23,7 +23,7 @@ let
     if (builtins.stringLength net) < 16 then
       net
     else
-      throw "${net} is too long for a network name, please change the name of container ${names}";
+      throw "${net} is too long for a network name, please change the name of container ${name}";
 
   mkLocalAdress = idx: "192.168.100.${toString (2 + idx)}";
 
