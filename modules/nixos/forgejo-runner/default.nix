@@ -92,7 +92,8 @@ in
     };
 
     extra.containers.${name} = {
-      privateNetwork = false;
+      # forcing this to existst
+      vpn = false;
     };
   };
 }
