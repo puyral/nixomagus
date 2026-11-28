@@ -81,6 +81,7 @@ in
       "/mnt/Extra/darktable" = mkfs2 "@darktable" { };
       "/mnt/Extra/games" = mkfs2 "@games" { };
       "/mnt/Extra/incus" = mkfs2 "@incus" { };
+      "/mnt/Extra/incus-vm" = mkfs2 "@incus-vm" { };
       "/mnt/Extra/ai" = mkfs2 "@ai" { };
 
       # "${config.extra.cachefilesd.cacheDir}" = {
