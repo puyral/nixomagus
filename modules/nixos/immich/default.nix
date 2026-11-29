@@ -66,6 +66,12 @@ in
             group = user;
             openFirewall = true;
             host = "0.0.0.0";
+            # Allow QuickSync transcoding. The default ([] instead of null) makes
+            # the module set PrivateDevices = true, hiding the GPU from immich-server.
+            # The device node itself is bind-mounted into the container by
+            # `extra.containers.immich.gpu = true` (same setup as the jellyfin
+            # container). The bundled jellyfin-ffmpeg includes libvpl (QSV).
+            accelerationDevices = [ "/dev/dri/renderD128" ];
           };
 
           users.users.${user} = {
@@ -94,6 +100,12 @@ in
           providers = cfg.providers;
           extraConfig = ''
             client_max_body_size 0;
+
+            # Stream video responses straight to the client instead of
+            # buffering them to disk first (same as the jellyfin vhost).
+            # Keeps seek latency low and avoids temp-file churn on large files.
+            proxy_buffering off;
+            proxy_request_buffering off;
           '';
           gzip-bomb.enable = true;
         }
