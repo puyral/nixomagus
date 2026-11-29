@@ -125,6 +125,17 @@ let
                   ${optionalString (!isHosting) ''
                     proxy_set_header Connection "";
                   ''}
+                  ${
+                    # chaining providers stream instead of buffering (see the
+                    # `buffering` option in options.nix); hosting providers do
+                    # so only when the instance opts out
+                    optionalString (
+                      if isHosting then !attrs.buffering.hosting else !attrs.buffering.chaining
+                    ) ''
+                      proxy_buffering off;
+                      proxy_request_buffering off;
+                    ''
+                  }
                   ${attrs.extraConfig}
                 '';
               };

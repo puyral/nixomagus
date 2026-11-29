@@ -63,6 +63,8 @@ in
               config.vars.gatewayMachine
             ];
             gzip-bomb.enable = true;
+            # stream videos without spooling them to disk first
+            buffering.hosting = false;
             port = 8096;
           };
         in
@@ -71,8 +73,6 @@ in
             base
             // {
               extraConfig = ''
-                proxy_buffering off;
-                proxy_request_buffering off;
                 proxy_set_header X-Forwarded-Protocol $scheme;
                 proxy_set_header X-Forwarded-Host $http_host;
                 client_max_body_size 100M;

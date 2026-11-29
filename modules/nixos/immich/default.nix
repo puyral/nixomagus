@@ -98,14 +98,10 @@ in
           name = cfg.subdomain;
           enable = true;
           providers = cfg.providers;
+          # stream video responses without spooling them to disk first
+          buffering.hosting = false;
           extraConfig = ''
             client_max_body_size 0;
-
-            # Stream video responses straight to the client instead of
-            # buffering them to disk first (same as the jellyfin vhost).
-            # Keeps seek latency low and avoids temp-file churn on large files.
-            proxy_buffering off;
-            proxy_request_buffering off;
           '';
           gzip-bomb.enable = true;
         }
