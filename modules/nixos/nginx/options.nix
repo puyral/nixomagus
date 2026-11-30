@@ -58,6 +58,28 @@ with builtins;
     description = "extra configuration for this virtual host";
   };
 
+  # Buffering of proxied responses.
+  #
+  # hosting providers (nginx running next to the service) buffer by default:
+  # that is what protects app servers from slow clients. chaining providers
+  # (machines that only forward to the hosting machine's nginx) do NOT buffer
+  # by default: the hosting nginx already provides the app-adjacent buffer, so
+  # buffering here only spools responses to local temp files (up to
+  # proxy_max_temp_file_size = 1GB per connection) — pointless disk churn, and
+  # a disk-exhaustion risk on small VPSes.
+  buffering = {
+    hosting = mkOption {
+      type = types.bool;
+      default = true;
+      description = "buffer responses on the machine hosting the service";
+    };
+    chaining = mkOption {
+      type = types.bool;
+      default = false;
+      description = "buffer responses on machines that only forward to the hosting machine";
+    };
+  };
+
   gzip-bomb = {
     enable = mkEnableOption "gzip-bomb";
     filter = mkOption {
