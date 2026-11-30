@@ -64,7 +64,16 @@
   environment.systemPackages = with pkgs; [
     vim
     htop
+    btrfs-progs
   ];
+
+  fileSystems."/" = {
+    fsType = lib.mkForce "btrfs";
+    options = [
+      "compress-force=zstd:5"
+      "noatime"
+    ];
+  };
 
   zramSwap.enable = true;
 

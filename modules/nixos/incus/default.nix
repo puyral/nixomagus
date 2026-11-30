@@ -39,6 +39,9 @@ in
       # socketActivation = true;
     };
 
+    # Required for Incus LVM thin-pool storage backends
+    boot.kernelModules = [ "dm_thin_pool" ];
+
     # https://wiki.nixos.org/wiki/Incus#Networking/Firewall
     networking.nftables.enable = true;
     networking.firewall.interfaces.incusbr0.allowedTCPPorts = trustedPorts;
