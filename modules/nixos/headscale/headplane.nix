@@ -24,16 +24,22 @@ in
         inherit sopsFile;
         format = "dotenv";
         key = "HEADPLANE_COOKIE_SECRET";
+        owner = config.services.headscale.user;
+        group = config.services.headscale.group;
       };
       "headscale/api-key" = {
         inherit sopsFile;
         format = "dotenv";
         key = "HEADSCALE_API_KEY";
+        owner = config.services.headscale.user;
+        group = config.services.headscale.group;
       };
       "headplane/oidc-client-secret" = {
         inherit sopsFile;
         format = "dotenv";
         key = "HEADPLANE_OIDC_CLIENT_SECRET";
+        owner = config.services.headscale.user;
+        group = config.services.headscale.group;
       };
     };
 

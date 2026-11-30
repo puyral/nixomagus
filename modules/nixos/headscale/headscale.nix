@@ -16,6 +16,8 @@ in
     sopsFile = ./secrets.sops-secret.env;
     format = "dotenv";
     key = "HEADSCALE_OIDC_CLIENT_SECRET";
+    owner = config.services.headscale.user;
+    group = config.services.headscale.group;
   };
 
   services.headscale = {
