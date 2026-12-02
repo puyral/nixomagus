@@ -113,9 +113,11 @@ in
           # The daemon user used by mkRunnerService: a static system user, so
           # that the StateDirectory= bind (see above) is visible to it. All
           # runners share it (one container, one state dir).
+          users.groups."forgejo-runner" = { };
           users.users."forgejo-runner" = {
             isSystemUser = true;
             home = stateDir;
+            group = "forgejo-runner";
           };
 
           systemd.services = lib.mapAttrs' (
