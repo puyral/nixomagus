@@ -11,18 +11,20 @@ let
   enabled = lib.filterAttrs (_: r: r.enable) cfg.runners;
   enable = cfg.enable && enabled != { };
 
-  # State directory for the runner daemon(s), shared on the host and bind
-  # mounted into the container. The container is ephemeral: its root is a
-  # snapshot of the host's /run, where (a) freshly written binaries are not
-  # executable (golgge CI jobs die with EACCES when cargo runs its build
-  # scripts) and (b) nothing survives a container restart, so caches (cargo
-  # registry, elan toolchains, lake's ~8 GB artifact cache) are rebuilt from
-  # scratch on every reboot. A host-disk bind gives the daemon(s) a
-  # persistent, executable $HOME/workdir instead.
+  # The runner daemon's home/workdir *inside* the container, bind-mounted
+  # from the host (extra.forgejo-runners.stateDir). The container is
+  # ephemeral (root = a snapshot of the host's /run), where (a) freshly
+  # written binaries are not executable (golgge CI jobs die with EACCES when
+  # cargo runs its build scripts) and (b) nothing survives a container
+  # restart, so caches (cargo registry, elan toolchains, lake's ~8 GB
+  # artifact cache) would be rebuilt from scratch on every reboot. The host
+  # bind gives the daemon(s) a persistent, executable $HOME/workdir instead.
   #
-  # All runners in the container share it; they must not run the same
-  # repository/branch concurrently (the act workdir is derived from it).
-  stateDir = "/var/lib/forgejo-runner";
+  # Fixed here because StateDirectory= below is relative to /var/lib; the
+  # host-side path is the `stateDir` option. All runners in the container
+  # share it; they must not run the same repository/branch concurrently (the
+  # act workdir is derived from it).
+  runnerHome = "/var/lib/forgejo-runner";
 
   settingsFormat = pkgs.formats.yaml { };
 
@@ -49,7 +51,7 @@ let
       wantedBy = [ "multi-user.target" ];
 
       path = r.hostPackages;
-      environment.HOME = stateDir;
+      environment.HOME = runnerHome;
 
       serviceConfig = {
         # Deliberately *not* DynamicUser: its private directory
@@ -59,7 +61,7 @@ let
         # directly (systemd chowns it at service start).
         User = "forgejo-runner";
         StateDirectory = "forgejo-runner";
-        WorkingDirectory = stateDir;
+        WorkingDirectory = runnerHome;
         LoadCredential = "token:${containerConfig.sops.secrets."forgejo-runner/${rname}".path}";
         ExecStart = "${lib.getExe cfg.package} daemon --config ${configFile}";
         # The runner might fail when the Forgejo instance is restarted during upgrade.
@@ -73,7 +75,7 @@ in
 
   config = lib.mkIf enable {
     # the host-side state dir, bind-mounted into the container
-    systemd.tmpfiles.rules = [ "d ${stateDir} 0755 root root -" ];
+    systemd.tmpfiles.rules = [ "d ${cfg.stateDir} 0755 root root -" ];
 
     containers.${name} = {
       autoStart = true;
@@ -88,9 +90,9 @@ in
           isReadOnly = true;
         };
         # runner state (act workdir, cargo/elan/lake caches): host disk,
-        # persistent across container restarts, executable (see `stateDir`)
-        "${stateDir}" = {
-          hostPath = stateDir;
+        # persistent across container restarts, executable
+        "${runnerHome}" = {
+          hostPath = cfg.stateDir;
           isReadOnly = false;
         };
       };
@@ -116,7 +118,7 @@ in
           users.groups."forgejo-runner" = { };
           users.users."forgejo-runner" = {
             isSystemUser = true;
-            home = stateDir;
+            home = runnerHome;
             group = "forgejo-runner";
           };
 

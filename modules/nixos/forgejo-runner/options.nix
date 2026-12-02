@@ -1,5 +1,6 @@
 {
   lib,
+  config,
   pkgs,
   ...
 }:
@@ -8,6 +9,18 @@ with lib;
   options.extra.forgejo-runners = {
     enable = mkEnableOption "forgejo-runner";
     package = mkPackageOption pkgs "forgejo-runner" { };
+    stateDir = mkOption {
+      type = types.path;
+      default = "${config.params.locations.containers}/forgejo-runner";
+      description = ''
+        Host-side directory bind-mounted into the container as
+        /var/lib/forgejo-runner: the runner daemon(s)' state (act workdir,
+        cargo/elan/lake caches). It should live on a persistent, writable
+        and executable filesystem — the ephemeral container root is none of
+        these. Like the other containers, it defaults to the machine's
+        container location (params.locations.containers).
+      '';
+    };
     sopsKey = mkOption {
       type = types.externalPath;
       default = "/etc/ssh/ssh_host_ed25519_key";
