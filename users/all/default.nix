@@ -5,6 +5,7 @@
   home-manager,
   pkgs,
   nix-index-database,
+  pkgs-self,
   ...
 }:
 {
@@ -26,6 +27,7 @@
     home = {
       packages = [
         home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
+        pkgs-self.nixpkgs-sync
       ];
     };
     nix.gc = {

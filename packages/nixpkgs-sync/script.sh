@@ -101,29 +101,45 @@ fi
 
 # One jq pass: outputs a JSON array [newLockedEntry, updatedLockFile].
 # The machine's revision is $m.rev; $m.lastModified may be null.
-JQ_PROG='
+# Target shape is chosen from the lock's 'original' (with the current
+# 'locked' entry as fallback), so it also works on stale locks whose
+# flake.nix input has already been switched to a github ref.
+read -r -d '' JQ_PROG <<'JQ' || true
 (if has("nodes") then .nodes else .inputs end) as $nodes
 | ($nodes[$tname]) as $t
+| ($t.original) as $to
 | ($t.locked) as $tl
+| ($tl.type // "unknown") as $tltype
 | (
-    if $tl.type == "path"
-    then error("input '"'"'\($tname)'"'"' is a local path input; it cannot be synced")
-    elif $tl.type == "tarball"
-    then error("input '"'"'\($tname)'"'"' is locked as a tarball (nixpkgs/<channel>-style), but nixpkgs-sync only knows the machine'"'"'s nixpkgs revision, not its channel tarball. Use a github-style nixpkgs input (github:NixOS/nixpkgs/...) in the local flake.")
-    elif $tl.type == "github"
+    if $to == null or $to.type == null
+    then error("input '\($tname)' has no 'original' entry in the lock; run 'nix flake lock' first")
+    elif $to.type == "path" or $tltype == "path"
+    then error("input '\($tname)' is a local path input; it cannot be synced")
+    elif $to.type == "github"
+    then (if $to.owner == null or $to.repo == null
+          then error("input '\($tname)' has a malformed 'github' original (missing owner/repo)")
+          else { lastModified: ($m.lastModified // $tl.lastModified // now), owner: $to.owner, repo: $to.repo, rev: $m.rev, type: "github" }
+          end)
+    elif $to.type == "git"
+    then (if $to.url == null
+          then error("input '\($tname)' has a malformed 'git' original (missing url)")
+          else { lastModified: ($m.lastModified // $tl.lastModified // now), url: $to.url, rev: $m.rev, type: "git" }
+          end)
+    elif $to.type == "indirect" and $to.id == "nixpkgs"
+    then (if $tltype == "github" and $tl.owner != null and $tl.repo != null
+          then { lastModified: ($m.lastModified // $tl.lastModified // now), owner: $tl.owner, repo: $tl.repo, rev: $m.rev, type: "github" }
+          else { lastModified: ($m.lastModified // $tl.lastModified // now), owner: "NixOS", repo: "nixpkgs", rev: $m.rev, type: "github" }
+          end)
+    elif $tltype == "github"
     then (if $tl.owner == null or $tl.repo == null
-          then error("input '"'"'\($tname)'"'"' has a malformed 'github' locked entry (missing owner/repo)")
+          then error("input '\($tname)' is locked as a github input but its locked entry is malformed (missing owner/repo)")
           else { lastModified: ($m.lastModified // $tl.lastModified // now), owner: $tl.owner, repo: $tl.repo, rev: $m.rev, type: "github" }
           end)
-    elif $tl.type == "git"
-    then (if $tl.url == null
-          then error("input '"'"'\($tname)'"'"' has a malformed 'git' locked entry (missing url)")
-          else { lastModified: ($m.lastModified // $tl.lastModified // now), url: $tl.url, rev: $m.rev, type: "git" }
-          end)
-    else error("unsupported locked type for input '"'"'\($tname)'"'"': \($tl.type)")
+    else error("input '\($tname)' is a \($to.type) input; nixpkgs-sync can only sync github, git or nixpkgs-registry inputs. If you changed the input in flake.nix, run 'nix flake lock' once, then try again.")
     end
   ) as $new
-| [ $new, (if has("nodes") then .nodes[$tname].locked = $new else .inputs[$tname].locked = $new end) ]'
+| [ $new, (if has("nodes") then .nodes[$tname].locked = $new else .inputs[$tname].locked = $new end) ]
+JQ
 
 TMPRES="$(mktemp "${LOCK}.tmp.XXXXXX")"
 if ! jq -c --argjson m "$M_JSON" --arg tname "$INPUT" "$JQ_PROG" "$LOCK" > "$TMPRES"; then
