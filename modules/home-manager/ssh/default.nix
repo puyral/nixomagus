@@ -53,7 +53,7 @@ in
 
               "sandbox-amdra" = {
                 ProxyJump = lib.mkIf (computer.name != "amdra") "amdra";
-                HostName = "sandbox.local";
+                HostName = "10.146.96.30";
               };
             };
           };
