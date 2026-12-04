@@ -15,6 +15,7 @@ in
     ./forgejo-runner
     ./backup
     ./ai.nix
+    ./hermes.nix
   ];
   virtualisation.docker.autoPrune.enable = true;
 
