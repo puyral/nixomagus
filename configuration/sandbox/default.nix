@@ -75,6 +75,20 @@
     ];
   };
 
+  # Dedicated subvolume for swapfiles: mounted without compression (NOCOW
+  # swapfiles bypass the COW pipeline anyway, so compress-force would do
+  # nothing for them). The swapfile itself carries the mandatory btrfs
+  # NOCOW flag (chattr +C), which persists on disk.
+  fileSystems."/swapfiles" = {
+    device = "/dev/disk/by-label/nixos";
+    fsType = "btrfs";
+    options = [
+      "subvol=swapfiles"
+      "noatime"
+    ];
+  };
+  swapDevices = [ { device = "/swapfiles/swapfile"; } ];
+
   zramSwap.enable = true;
 
   boot.tmp.cleanOnBoot = true;
