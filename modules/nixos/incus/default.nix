@@ -39,7 +39,8 @@ in
       # socketActivation = true;
     };
 
-    # Required for Incus LVM thin-pool storage backends
+    # Required for Incus LVM thin-pool storage backends (initrd too, so LVM auto-activation succeeds on boot)
+    boot.initrd.kernelModules = [ "dm_thin_pool" ];
     boot.kernelModules = [ "dm_thin_pool" ];
 
     # https://wiki.nixos.org/wiki/Incus#Networking/Firewall
