@@ -18,6 +18,12 @@ in
       enable = true;
       package = pkgs-self.mango;
     };
+
+    # nixpkgs' first-party `programs.mango` module (>= 26.11) no longer
+    # enables the standalone Xwayland package like the old remote module from
+    # the mango flake did; keep that behaviour for mangowc machines.
+    programs.xwayland.enable = lib.mkDefault true;
+
     extra.gui.extraWlrInUse = [ "mango" ];
 
     environment.systemPackages = with pkgs; [

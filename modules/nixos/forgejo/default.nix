@@ -35,7 +35,7 @@ in
         {
           services.forgejo = {
             enable = true;
-	    package = pkgs.forgejo; # instead of lts
+            package = pkgs.forgejo; # instead of lts
             stateDir = "/data";
             settings = {
               # mailer = {

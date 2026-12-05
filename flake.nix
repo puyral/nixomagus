@@ -6,7 +6,7 @@
     ####### nixpkgs ########
     ########################
 
-    nixpkgs-stable.url = "nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable";
     # Pinned to the last nixpkgs-unstable snapshot before the nodejs 26.9.0 test-suite
     # breakage (nixpkgs#564449 / nodejs#66104). Node-based packages (llama-cpp-vulkan, ...)
@@ -23,12 +23,12 @@
     #######################
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     simple-nixos-mailserver = {
-      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/nixos-26.05";
+      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/nixos-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

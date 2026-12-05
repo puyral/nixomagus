@@ -79,7 +79,9 @@ let
     music-assistant = ./music-assistant;
     remoteDarktable = ./remote-darktable;
 
-    mango-remote = inputs.mango.nixosModules.mango;
+    # nixpkgs >= 26.11 ships a first-party `programs.mango` module, so the
+    # remote one from the mango flake is no longer imported (it would
+    # conflict).
     pi-ops = inputs.pi-ops.nixosModules.pi-ops;
   };
 

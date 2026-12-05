@@ -6,7 +6,12 @@
 {
   imports = [ ./squirrel ];
   perSystem =
-    { inputs', pkgs, lib, ... }:
+    {
+      inputs',
+      pkgs,
+      lib,
+      ...
+    }:
     let
       mkPkgs =
         file:
@@ -23,12 +28,10 @@
       # Which nixpkgs revision(s) this machine runs: the locked revisions of
       # this flake's own nixpkgs-* inputs, baked into nixpkgs-sync at build
       # time so the tool matches the system generation it was built for.
-      nixpkgsTable = lib.mapAttrs
-        (_: i: {
-          rev = if i ? rev then i.rev else (if i ? lockedRev then i.lockedRev else null);
-          lastModified = if i ? lastModified then i.lastModified else null;
-        })
-        (lib.filterAttrs (n: _: lib.strings.hasInfix "nixpkgs" n) inputs);
+      nixpkgsTable = lib.mapAttrs (_: i: {
+        rev = if i ? rev then i.rev else (if i ? lockedRev then i.lockedRev else null);
+        lastModified = if i ? lastModified then i.lastModified else null;
+      }) (lib.filterAttrs (n: _: lib.strings.hasInfix "nixpkgs" n) inputs);
 
       packages = [
         ./generate-jpgs
@@ -55,7 +58,12 @@
       ];
 
       pkgsInputs = inputs // {
-        inherit pkgs-unstable pkgs-strata inputs' nixpkgsTable;
+        inherit
+          pkgs-unstable
+          pkgs-strata
+          inputs'
+          nixpkgsTable
+          ;
       };
 
       mainPkgs =

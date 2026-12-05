@@ -185,7 +185,9 @@ in
     );
   };
   services.journald.remote = {
-    listen = "http";
+    # nixpkgs >= 26.11 systemd is built without GnuTLS, so `listen` was
+    # removed and journal-remote always listens on plain HTTP (fd from the
+    # socket), which is what we use.
     enable = true;
     port = journalPort;
   };
