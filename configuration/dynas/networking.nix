@@ -11,7 +11,24 @@
     # because matter and thread use ipv6 and are extremely fragile
     "net.ipv6.conf.enp13s0.disable_ipv6" = 1;
   };
-  networking.networkmanager.unmanaged = [ "interface-name:enp13s0" ];
+  networking.useDHCP = false;
+  networking.networkmanager = {
+    unmanaged = [
+      "interface-name:enp13s0"
+      "interface-name:wpan0"
+    ];
+    ensureProfiles.profiles.enp10s0 = {
+      connection = {
+        id = "enp10s0";
+        type = "ethernet";
+        interface-name = "enp10s0";
+        autoconnect = true;
+      };
+      ipv4.method = "auto";
+      ipv6.method = "auto";
+      ethernet.wake-on-lan = 64; # magic packet
+    };
+  };
   networking.interfaces.enp13s0 = {
     wakeOnLan.enable = true;
     useDHCP = false;
@@ -26,7 +43,7 @@
   };
   networking.interfaces.enp10s0 = {
     wakeOnLan.enable = true;
-    useDHCP = true;
+    useDHCP = false;
   };
   networking.nat = {
     externalInterface = config.vars.mainNetworkInterface;
