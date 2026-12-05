@@ -8,7 +8,7 @@ let
   cfg = config.extra.mail-server;
   domain = cfg.mainDomain;
   accounts = config.mailserver.accounts;
-  hashPath = n: config.sops.secrets."mail-passwd/${n}".path;
+  hashPath = n: config.sops.secrets."mail-passwd/${n}@${domain}".path;
 in
 {
   # imports = [ ./passwords.nix ];
@@ -28,7 +28,7 @@ in
     # nix-shell -p mkpasswd --run 'mkpasswd -s'
     accounts = {
       "simon@${domain}" = {
-        hashedPasswordFile = hashPath "simon@${domain}";
+        hashedPasswordFile = hashPath "simon";
         aliases = [
           "security@${domain}"
           "admin@${domain}"
@@ -38,13 +38,16 @@ in
         ];
       };
       "ai@${domain}" = {
-        hashedPasswordFile = hashPath "ai@${domain}";
+        hashedPasswordFile = hashPath "ai";
+      };
+      "hermes@${domain}" = {
+        hashedPasswordFile = hashPath "hermes";
       };
       "n8n@${domain}" = {
-        hashedPasswordFile = hashPath "n8n@${domain}";
+        hashedPasswordFile = hashPath "n8n";
       };
       "root@${domain}" = {
-        hashedPasswordFile = hashPath "root@${domain}";
+        hashedPasswordFile = hashPath "root";
         aliases = with builtins; map (n: "${n}@${domain}") (attrNames inputs.computers);
       };
     };
