@@ -7,7 +7,7 @@
     { pkgs, lib, ... }:
     let
 
-      inherit (pkgs.ocamlPackages)
+      inherit (pkgs.ocaml-ng.ocamlPackages_5_4)
         buildDunePackage
         fmt
         sedlex
@@ -43,6 +43,8 @@
 
               duneVersion = "3";
 
+              outputs = [ "out" ];
+
               nativeBuildInputs = [ menhir ];
 
               propagatedBuildInputs = [
@@ -58,6 +60,7 @@
               checkInputs = [ alcotest ];
 
               patches = [
+                # reify.ml does not typecheck with OCaml 5.5 (local polymorphism in let rec); stay on 5.4
                 # (pkgs.writeText "printer.patch" ''
                 #   --- a/src/core/printer.ml
                 #   +++ b/src/core/printer.ml

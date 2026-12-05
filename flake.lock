@@ -797,17 +797,17 @@
     "squirrel-prover-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1780408578,
-        "narHash": "sha256-9oxc5Eha7ZkRbHogBy8rWlWMkx6hAbqC69Ferj6+evk=",
+        "lastModified": 1790698323,
+        "narHash": "sha256-qbIy3BFIAYT2SoDEWeZ2Q19C4k9MfqNW0Gp6LxYt7wY=",
         "owner": "squirrel-prover",
         "repo": "squirrel-prover",
-        "rev": "1ce3981473e9bec7ca36205dd77fcd0941b84728",
+        "rev": "ebef0aca4f668b3b6c8e8e2796e59a16e7e50c9c",
         "type": "github"
       },
       "original": {
         "owner": "squirrel-prover",
         "repo": "squirrel-prover",
-        "rev": "1ce3981473e9bec7ca36205dd77fcd0941b84728",
+        "rev": "ebef0aca4f668b3b6c8e8e2796e59a16e7e50c9c",
         "type": "github"
       }
     },
