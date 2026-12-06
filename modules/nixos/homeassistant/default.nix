@@ -33,6 +33,7 @@ in
           nixCustomComponents = [
             pkgs.home-assistant-custom-components.better_thermostat
             pkgs.home-assistant-custom-components.browser-mod
+            pkgs.home-assistant-custom-components.prometheus_sensor
             wnsm
           ];
           nixCustomComponentDomains = map (c: c.domain) nixCustomComponents;
@@ -44,9 +45,49 @@ in
             enable = true;
             inherit configDir;
 
-            # Keep the existing configuration.yaml on disk untouched
-            # (themes, automations/scripts/scenes includes, http.trusted_proxies, logger).
-            config = null;
+            # configuration.yaml is generated from Nix (read-only symlink to
+            # /etc/home-assistant). Everything editable from the UI lives
+            # elsewhere and stays imperative: integrations, dashboards, core
+            # settings and helpers in .storage/, automations/scripts/scenes
+            # in the !include'd files below.
+            config = lib.mkMerge [
+              {
+                default_config = { };
+                # Set by default from time.timeZone; any core setting in YAML
+                # makes HA lock the whole "General" settings page, so leave
+                # the core config to the UI.
+                homeassistant.time_zone = null;
+                # The module always emits `resources: []`, which makes HA warn
+                # on each start; resources are UI-managed (storage mode).
+                lovelace.resources = null;
+                frontend.themes = "!include_dir_merge_named themes";
+                automation = "!include automations.yaml";
+                script = "!include scripts.yaml";
+                scene = "!include scenes.yaml";
+                http = {
+                  use_x_forwarded_for = true;
+                  trusted_proxies = [
+                    "0.0.0.0/0"
+                    "::1"
+                  ];
+                };
+                logger.default = "warning";
+                lovelace.dashboards = lib.mapAttrs (url: dashboard: {
+                  mode = "yaml";
+                  # absolute store path: HA resolves it relative to configDir
+                  filename = "${(pkgs.formats.yaml { }).generate "dashboard-${url}.yaml" {
+                    inherit (dashboard) title views;
+                  }}";
+                  inherit (dashboard)
+                    title
+                    icon
+                    show_in_sidebar
+                    require_admin
+                    ;
+                }) cfg.dashboards;
+              }
+              cfg.settings
+            ];
 
             # NixOS HA disables runtime pip installs (skipPip = true), so every
             # built-in integration configured via .storage/core.config_entries
@@ -90,7 +131,9 @@ in
           # 1. Move pre-existing non-symlink directories for Nix-managed custom
           #    components aside so HA's preStart `ln -fns` does not fail with
           #    "cannot overwrite directory".
-          # 2. Ensure files under configDir are owned by hass:hass (the previous
+          # 2. Keep a copy of a hand-written configuration.yaml: HA's preStart
+          #    replaces it with a symlink to the Nix-generated one.
+          # 3. Ensure files under configDir are owned by hass:hass (the previous
           #    Docker container ran as root:root with 0600 files in .storage/).
           systemd.services.home-assistant-prepare = {
             description = "Prepare Home Assistant config directory for NixOS service";
@@ -108,6 +151,11 @@ in
                   mv "$target" "$backupDir/$domain"
                 fi
               done
+
+              haConfig="${configDir}/configuration.yaml"
+              if [ -f "$haConfig" ] && [ ! -L "$haConfig" ] && [ ! -e "$haConfig.pre-nix-backup" ]; then
+                mv "$haConfig" "$haConfig.pre-nix-backup"
+              fi
 
               ${pkgs.findutils}/bin/find "${configDir}" \
                 \( ! -user hass -o ! -group hass \) \
