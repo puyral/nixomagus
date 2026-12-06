@@ -5,6 +5,11 @@
   pkgs,
   ...
 }:
+let
+  # Read the receiving end straight out of dynas's configuration so that the
+  # two ends of the vaultwarden backup push cannot drift apart.
+  vaultwardenBackupReceiver = self.nixosConfigurations.dynas.config.extra.bitwarden.backup.receive;
+in
 {
   imports = [ ./lean-documentation.nix ];
 
@@ -52,7 +57,18 @@
       extraDomain = "headscale";
     };
     authelia.enable = true;
-    bitwarden.enable = true;
+    bitwarden = {
+      enable = true;
+      backup = {
+        # Refresh the local backup mirror hourly (upstream default is daily).
+        frequency = "hourly";
+        push = {
+          enable = true;
+          host = "${vaultwardenBackupReceiver.user}@${config.ips.dynas}";
+          destination = vaultwardenBackupReceiver.dir;
+        };
+      };
+    };
     mount-containers.enable = true;
     mail-server = {
       enable = true;
