@@ -96,6 +96,7 @@ lib.mkIf enable {
   systemd.services.prometheus-gpu-exporter = {
     description = "Export GPU and NIC power metrics to prometheus textfile collector";
     wantedBy = [ "multi-user.target" ];
+    path = [ pkgs.gawk ];
     script = builtins.readFile ./prometheus-gpu-exporter.sh;
     serviceConfig = {
       Restart = "always";
@@ -109,14 +110,16 @@ lib.mkIf enable {
   systemd.services.prometheus-smartmon-exporter = {
     description = "Export S.M.A.R.T. drive metrics to prometheus textfile collector";
     wantedBy = [ "multi-user.target" ];
+    path = with pkgs; [
+      gawk
+      jq
+      smartmontools
+    ];
+    environment.SMARTMON_SCRIPT = pkgs.writeShellScript "smartmon" (builtins.readFile ./smartmon.sh);
     script = builtins.readFile ./prometheus-smartmon-exporter.sh;
     serviceConfig = {
       Restart = "always";
       RestartSec = "30s";
-      Environment = ''
-        PATH=${pkgs.bash}/bin:${pkgs.smartmontools}/bin:${pkgs.jq}/bin:/run/wrappers/bin
-        SMARTMON_SCRIPT=${./smartmon.sh}
-      '';
     };
   };
 }

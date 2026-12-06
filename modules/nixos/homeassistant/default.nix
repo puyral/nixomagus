@@ -45,9 +45,36 @@ in
             enable = true;
             inherit configDir;
 
-            # Keep the existing configuration.yaml on disk untouched
-            # (themes, automations/scripts/scenes includes, http.trusted_proxies, logger).
-            config = null;
+            # configuration.yaml is generated from Nix (read-only symlink to
+            # /etc/home-assistant). Everything editable from the UI lives
+            # elsewhere and stays imperative: integrations, dashboards, core
+            # settings and helpers in .storage/, automations/scripts/scenes
+            # in the !include'd files below.
+            config = lib.mkMerge [
+              {
+                default_config = { };
+                # Set by default from time.timeZone; any core setting in YAML
+                # makes HA lock the whole "General" settings page, so leave
+                # the core config to the UI.
+                homeassistant.time_zone = null;
+                # The module always emits `resources: []`, which makes HA warn
+                # on each start; resources are UI-managed (storage mode).
+                lovelace.resources = null;
+                frontend.themes = "!include_dir_merge_named themes";
+                automation = "!include automations.yaml";
+                script = "!include scripts.yaml";
+                scene = "!include scenes.yaml";
+                http = {
+                  use_x_forwarded_for = true;
+                  trusted_proxies = [
+                    "0.0.0.0/0"
+                    "::1"
+                  ];
+                };
+                logger.default = "warning";
+              }
+              cfg.settings
+            ];
 
             # NixOS HA disables runtime pip installs (skipPip = true), so every
             # built-in integration configured via .storage/core.config_entries
@@ -91,7 +118,9 @@ in
           # 1. Move pre-existing non-symlink directories for Nix-managed custom
           #    components aside so HA's preStart `ln -fns` does not fail with
           #    "cannot overwrite directory".
-          # 2. Ensure files under configDir are owned by hass:hass (the previous
+          # 2. Keep a copy of a hand-written configuration.yaml: HA's preStart
+          #    replaces it with a symlink to the Nix-generated one.
+          # 3. Ensure files under configDir are owned by hass:hass (the previous
           #    Docker container ran as root:root with 0600 files in .storage/).
           systemd.services.home-assistant-prepare = {
             description = "Prepare Home Assistant config directory for NixOS service";
@@ -110,25 +139,10 @@ in
                 fi
               done
 
-              ${lib.optionalString (cfg.prometheusSensorYaml != null) ''
-                # prometheus_sensor platform (custom integration): keep a
-                # copy of the nix-managed queries file in the config dir and
-                # idempotently !include it into configuration.yaml (which is
-                # otherwise left on disk untouched).
-                SENSOR_YAML="${cfg.dataDir}/dynas-prometheus-sensors.yaml"
-                cp -f "${cfg.prometheusSensorYaml}" "$SENSOR_YAML"
-                ${pkgs.coreutils}/bin/chown -h hass:hass "$SENSOR_YAML"
-                HA_CONFIG="${cfg.dataDir}/configuration.yaml"
-                if [ -f "$HA_CONFIG" ]; then
-                  if grep -q '^sensor:' "$HA_CONFIG"; then
-                    echo "home-assistant-prepare: configuration.yaml already has a 'sensor:' section; skipping prometheus_sensor include (merge manually)" >&2
-                  elif ! grep -q 'dynas-prometheus-sensors.yaml' "$HA_CONFIG"; then
-                    printf '\n# Nix-managed: prometheus_sensor platform (modules/nixos/homeassistant)\nsensor: !include dynas-prometheus-sensors.yaml\n' >> "$HA_CONFIG"
-                  fi
-                else
-                  echo "home-assistant-prepare: $HA_CONFIG not found; cannot add prometheus_sensor include" >&2
-                fi
-              ''}
+              haConfig="${configDir}/configuration.yaml"
+              if [ -f "$haConfig" ] && [ ! -L "$haConfig" ] && [ ! -e "$haConfig.pre-nix-backup" ]; then
+                mv "$haConfig" "$haConfig.pre-nix-backup"
+              fi
 
               ${pkgs.findutils}/bin/find "${configDir}" \
                 \( ! -user hass -o ! -group hass \) \
