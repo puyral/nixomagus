@@ -17,6 +17,8 @@ in
   config = mkIf cfg.enable {
     programs.zsh = {
       enable = true;
+      # keep the legacy location on pre-26.05 profiles (silences the HM default-change warning)
+      dotDir = mkIf (versionOlder config.home.stateVersion "26.05") config.home.homeDirectory;
       history = {
         size = 100000;
         path = "$HOME/.cache/zsh/history";

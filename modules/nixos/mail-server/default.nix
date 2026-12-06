@@ -104,6 +104,7 @@ in
           # The container has no local resolver, so point it at Cloudflare's
           # (same as the host).
           networking.nameservers = [ "1.1.1.1" ];
+          services.resolved.enable = lib.mkForce false;
 
           extra.acme = acmeConfig;
           extra.mail-server = hostConfig.extra.mail-server;

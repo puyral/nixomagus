@@ -69,7 +69,7 @@ in
         kdePackages.okular
         zathura
 
-        xp-pen-g430-driver
+        xppen_3
         zotero
 
         #davinci-resolve

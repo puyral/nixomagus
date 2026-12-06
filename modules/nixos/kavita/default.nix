@@ -48,7 +48,7 @@ in
           services.kavita = {
             enable = true;
             dataDir = "/data";
-            tokenKeyFile = config.sops.secrets.kavita_token.path;
+            credentials.token_key = config.sops.secrets.kavita_token.path;
             settings = {
               Port = port;
 

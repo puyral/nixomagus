@@ -55,7 +55,7 @@ in
     services.avahi = {
       enable = true;
       # Enable the NSS plugin for IPv4 mDNS resolution
-      nssmdns = true;
+      nssmdns4 = true;
     };
 
     systemd.services.incus = {

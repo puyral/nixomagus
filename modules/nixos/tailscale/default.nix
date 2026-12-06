@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  utils,
   ...
 }:
 let
@@ -23,10 +24,6 @@ in
       enable = mkEnableOption "exit node";
       interfaces = mkOption {
         type = with types; listOf str;
-      };
-      ruleName = mkOption {
-        type = types.str;
-        default = "50-tailscale";
       };
     };
     prefix.v4 = mkOption {
@@ -54,20 +51,27 @@ in
       };
       networking.firewall.trustedInterfaces = lib.mkIf cfg.trustVPN [ tsinterface ];
 
-      services.networkd-dispatcher = lib.mkIf cfg.exitNode.enable (
-        let
-          eachInterface = interface: ''
-            ${lib.getExe pkgs.ethtool} -K ${interface} rx-udp-gro-forwarding on rx-gro-list off
-          '';
-          script = lib.concatMapStringsSep "\n" eachInterface cfg.exitNode.interfaces;
-        in
-        {
-          enable = true;
-          rules."${cfg.exitNode.ruleName}" = {
-            inherit script;
-            onState = [ "routable" ];
-          };
-        }
+      # Not networkd-dispatcher: hosts using NetworkManager never run it.
+      systemd.services = lib.mkIf cfg.exitNode.enable (
+        lib.listToAttrs (
+          map (
+            interface:
+            let
+              device = "${utils.escapeSystemdPath "/sys/subsystem/net/devices/${interface}"}.device";
+            in
+            lib.nameValuePair "tailscale-udp-gro-${interface}" {
+              description = "Tune UDP GRO forwarding on ${interface} for the tailscale exit node";
+              wantedBy = [ "multi-user.target" ];
+              bindsTo = [ device ];
+              after = [ device ];
+              serviceConfig = {
+                Type = "oneshot";
+                RemainAfterExit = true;
+                ExecStart = "${lib.getExe pkgs.ethtool} -K ${interface} rx-udp-gro-forwarding on rx-gro-list off";
+              };
+            }
+          ) cfg.exitNode.interfaces
+        )
       );
     }
   );
