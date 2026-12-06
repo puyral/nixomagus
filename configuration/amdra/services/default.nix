@@ -24,7 +24,7 @@
     incus.enable = true;
     acme.enable = true;
 
-    remoteStudio.enable = true;
+    remoteLogin.enable = true;
   };
   services.ollama.package = pkgs-unstable.ollama-rocm;
   networking.nginx.enable = true;

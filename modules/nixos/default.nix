@@ -78,6 +78,7 @@ let
     pi-ops-redirect = ./pi-ops-redirect;
     music-assistant = ./music-assistant;
     remoteStudio = ./remote-studio;
+    remoteLogin = ./remote-login;
 
     # nixpkgs >= 26.11 ships a first-party `programs.mango` module, so the
     # remote one from the mango flake is no longer imported (it would
