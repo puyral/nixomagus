@@ -26,9 +26,11 @@ lib.mkIf enable {
           # ZFS ARC / zpool metrics (node_zfs_*); listed explicitly although
           # recent node_exporter builds enable it by default.
           "zfs"
-          # S.M.A.R.T. drive temperatures (smartmon_temp_celsius), consumed
-          # by the HA MQTT bridge (ha-mqtt-bridge.nix).
-          "smartmon"
+          # NOTE: there is no "smartmon" collector in node_exporter (it dies
+          # with "unknown long flag '--collector.smartmon'"). SMART drive
+          # temperatures are written to the textfile collector by
+          # prometheus-smartmon-exporter (smartmon_temp_celsius) and
+          # consumed by the HA MQTT bridge (ha-mqtt-bridge.nix).
         ];
         extraFlags = [ "--collector.textfile.directory=/var/lib/prometheus-node-exporter-textfiles" ];
         port = cfg.port + 1;
@@ -98,6 +100,18 @@ lib.mkIf enable {
     serviceConfig = {
       Restart = "always";
       RestartSec = "10s";
+    };
+  };
+
+  systemd.services.prometheus-smartmon-exporter = {
+    description = "Export SMART drive temperatures to prometheus textfile collector";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "smartd.service" ];
+    script = builtins.readFile ./prometheus-smartmon-exporter.sh;
+    serviceConfig = {
+      Restart = "always";
+      RestartSec = "30s";
+      Environment = "PATH=${pkgs.smartmontools}/bin";
     };
   };
 }

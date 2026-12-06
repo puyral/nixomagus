@@ -17,9 +17,12 @@ pub() { # topic value [retained]
 }
 
 discover() { # oid name unit device_class state_class icon
+  # HA >= 2025.x: the entity id comes from default_entity_id (with domain),
+  # not from the legacy object_id field.
   payload=$(jq -cn \
     --arg oid "$1" --arg name "$2" --arg unit "$3" --arg dc "$4" --arg sc "$5" --arg icon "$6" \
     '{name: $name, unique_id: ("dynas-mon-" + $oid), object_id: $oid,
+      default_entity_id: ("sensor." + $oid),
       state_topic: ("dynas/mon/" + $oid),
       icon: $icon,
       device: {identifiers: ["dynas-mon"], name: "dynas"}}
@@ -58,6 +61,7 @@ while true; do
         [ -n "$dev" ] || continue
         payload=$(jq -cn --arg oid "dynas_drive_${dev}_temp" --arg name "Drive ${model} temp" \
           '{name: $name, unique_id: ("dynas-mon-" + $oid), object_id: $oid,
+            default_entity_id: ("sensor." + $oid),
             state_topic: ("dynas/mon/" + $oid),
             unit_of_measurement: "°C", device_class: "temperature",
             state_class: "measurement", icon: "mdi:thermometer",
