@@ -28,9 +28,9 @@ in
                                   --replace-fail 'CurlSocket::event_read() {' 'CurlSocket::event_read() {
                   int type;
                   socklen_t optlen = sizeof(type);
-                  if (getsockopt(m_fileDesc, SOL_SOCKET, SO_TYPE, &type, &optlen) < 0 && errno == ENOTSOCK) {
+                  if (getsockopt(file_descriptor(), SOL_SOCKET, SO_TYPE, &type, &optlen) < 0 && errno == ENOTSOCK) {
                     char buffer[64];
-                    while (::read(m_fileDesc, buffer, sizeof(buffer)) > 0) {}
+                    while (::read(file_descriptor(), buffer, sizeof(buffer)) > 0) {}
                   }'
               '';
             });

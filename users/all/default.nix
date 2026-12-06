@@ -21,7 +21,10 @@
   config = {
     nixpkgs = lib.mkIf (!is_nixos) {
       config = {
-        allowUnfree = _: true;
+        # Must be a plain boolean: nixpkgs >= 26.11 type-checks
+        # `allowUnfree' strictly when the option is forced (the old
+        # flake-registry style `_: true' function no longer passes).
+        allowUnfree = true;
       };
     };
     home = {

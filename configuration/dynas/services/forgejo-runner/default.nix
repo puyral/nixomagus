@@ -18,25 +18,31 @@ let
     git-crypt-unlocker
   ];
 
-  base = { name, uuid, enable ? true }: {
-    inherit uuid enable;
-    url = "https://git.puyral.fr";
-    tokenFile = ./${name}-token.sops-secret;
-    labels = [ "self-hosted:host" ];
-    hostPackages = with pkgs; [
-      bash
-      coreutils
-      curl
-      gawk
-      gitMinimal
-      gnused
-      nodejs
-      wget
-      nix
-      git-crypt
-      git-crypt-unlocker
-    ];
-  };
+  base =
+    {
+      name,
+      uuid,
+      enable ? true,
+    }:
+    {
+      inherit uuid enable;
+      url = "https://git.puyral.fr";
+      tokenFile = ./${name}-token.sops-secret;
+      labels = [ "self-hosted:host" ];
+      hostPackages = with pkgs; [
+        bash
+        coreutils
+        curl
+        gawk
+        gitMinimal
+        gnused
+        nodejs
+        wget
+        nix
+        git-crypt
+        git-crypt-unlocker
+      ];
+    };
 in
 {
   extra.forgejo-runners = {

@@ -6,7 +6,7 @@
     ####### nixpkgs ########
     ########################
 
-    nixpkgs-stable.url = "nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable";
     # Pinned to the last nixpkgs-unstable snapshot before the nodejs 26.9.0 test-suite
     # breakage (nixpkgs#564449 / nodejs#66104). Node-based packages (llama-cpp-vulkan, ...)
@@ -23,12 +23,12 @@
     #######################
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     simple-nixos-mailserver = {
-      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/nixos-26.05";
+      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/nixos-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -58,8 +58,8 @@
     };
 
     squirrel-prover-src = {
-      # url = "github:squirrel-prover/squirrel-prover/58ea3d1c2db38ce9639dd1c17c9885c483c56472";
-      url = "github:squirrel-prover/squirrel-prover/1ce3981473e9bec7ca36205dd77fcd0941b84728";
+      # url = "github:squirrel-prover/squirrel-prover/1ce3981473e9bec7ca36205dd77fcd0941b84728";
+      url = "github:squirrel-prover/squirrel-prover/ebef0aca4f668b3b6c8e8e2796e59a16e7e50c9c";
       flake = false;
     };
 

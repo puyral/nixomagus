@@ -99,6 +99,12 @@ in
             ../acme
           ];
 
+          # The mailserver (>= the nixos-26.05/26.11 release) asserts that a
+          # caching, recursive, DNSSEC-validating resolver is available.
+          # The container has no local resolver, so point it at Cloudflare's
+          # (same as the host).
+          networking.nameservers = [ "1.1.1.1" ];
+
           extra.acme = acmeConfig;
           extra.mail-server = hostConfig.extra.mail-server;
           security.acme.defaults.renewInterval = "yearly";

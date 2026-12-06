@@ -20,6 +20,9 @@ let
         inherit system;
         config = {
           allowUnfree = true;
+          # nixpkgs 26.11 marks firefox-esr-140-bin (EOL) insecure; it is a
+          # dependency of zotero (which needs a specific ESR build).
+          permittedInsecurePackages = [ "firefox-esr-140-bin-unwrapped-140.17.0esr" ];
         };
       };
       extraSpecialArgs = self.lib.extraArgs computer;

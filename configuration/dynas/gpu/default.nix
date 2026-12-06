@@ -1,24 +1,4 @@
 { config, pkgs, ... }:
-let
-  # Workaround for nixpkgs bug: intel-compute-runtime's postFixup only adds
-  # intel-graphics-compiler/lib to libigdrcl.so's RPATH, not libze_intel_gpu.so's,
-  # causing Level Zero to fail to dlopen libigc.so.2 / libigdfcl.so.2 and abort.
-  intel-compute-runtime-drivers =
-    pkgs.runCommand "intel-compute-runtime-drivers-patched"
-      {
-        nativeBuildInputs = [ pkgs.patchelf ];
-      }
-      ''
-        mkdir -p $out/lib
-        cp -a ${pkgs.intel-compute-runtime.drivers}/lib/* $out/lib/
-        for f in $out/lib/libze_intel_gpu.so.*; do
-          if [ ! -L "$f" ]; then
-            chmod u+w "$f"
-            patchelf --add-rpath ${pkgs.intel-graphics-compiler}/lib "$f"
-          fi
-        done
-      '';
-in
 {
   # see https://patchwork.freedesktop.org/patch/674583/?series=154480&rev=2
   # see https://gitlab.freedesktop.org/drm/xe/kernel/-/issues/6221
@@ -36,8 +16,12 @@ in
     enable = true;
     extraPackages = with pkgs; [
       intel-media-driver # QuickSync for Encoding
-      intel-compute-runtime # OpenCL for Machine Learning (Immich)
-      intel-compute-runtime-drivers # Level Zero driver (with IGC in RPATH)
+      # OpenCL + Level Zero for Machine Learning (Immich).
+      # nixpkgs >= 26.11: the package no longer has a separate `drivers`
+      # output and its postFixup already adds intel-graphics-compiler to
+      # libze_intel_gpu.so's RPATH, so the old
+      # `intel-compute-runtime-drivers-patched` workaround is no longer needed.
+      intel-compute-runtime
       vpl-gpu-rt # Newer Video Processing Library
       # Do NOT add level-zero here: it is a loader, not a driver, and putting
       # libze_tracing_layer.so in /run/opengl-driver/lib shadows newer
