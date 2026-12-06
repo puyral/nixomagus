@@ -27,7 +27,14 @@
     # quick access: RDP into a headless GNOME session
     remoteLogin.enable = true;
     # darktable: moonlight into a mango session that takes over the seat
-    remoteStudio.enable = true;
+    remoteStudio = {
+      enable = true;
+      # tailscale address too: the web UI is used from the mac for pairing
+      webUiHosts = [
+        "amdra"
+        "100.64.0.7"
+      ];
+    };
   };
   services.ollama.package = pkgs-unstable.ollama-rocm;
   networking.nginx.enable = true;

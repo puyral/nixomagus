@@ -9,6 +9,7 @@ let
   m = cfg.monitor;
   wlr-randr = lib.getExe pkgs.wlr-randr;
   jq = lib.getExe pkgs.jq;
+  mmsg = "${config.wayland.windowManager.mango.package}/bin/mmsg";
 
   # First matching monitorrule wins (mango applies only the first match), so
   # this rule only needs to claim HEADLESS-1: the physical monitor rules of
@@ -23,6 +24,20 @@ let
   remoteSession = pkgs.writeShellScript "remote-session.sh" ''
     # let the compositor settle before reconfiguring outputs
     sleep 1
+
+    # mango only creates the headless *backend* by itself; the streamed output
+    # (HEADLESS-1, configured by the monitorrule above) must be requested
+    headless() { ${wlr-randr} --json | ${jq} -e 'any(.[]; .name | startswith("HEADLESS"))' >/dev/null; }
+    headless || ${mmsg} dispatch create_virtual_output
+    i=0
+    until headless; do
+      i=$((i + 1))
+      if [ $i -ge 50 ]; then
+        echo "remote-session: no HEADLESS output appeared, not blanking physical outputs" >&2
+        exit 1
+      fi
+      sleep 0.1
+    done
 
     # Blank every physical output — the streamed desktop lives on HEADLESS-1
     for out in $(${wlr-randr} --json | ${jq} -r '.[].name | select(startswith("HEADLESS") | not)'); do

@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 {
   options.extra.remoteStudio = with lib; {
     enable = mkEnableOption "remote studio: a streamed mango session taking over the physical seat (see the module README)";
@@ -10,6 +10,18 @@
         User the remote mango session runs as. The user must have a
         home-manager config with `extra.remoteStudio` (home-manager side) and
         `extra.mangowc` enabled.
+      '';
+    };
+
+    webUiHosts = mkOption {
+      type = types.listOf types.str;
+      default = [ config.networking.hostName ];
+      defaultText = literalExpression "[ config.networking.hostName ]";
+      example = [ "100.64.0.7" ];
+      description = ''
+        Host names/addresses the sunshine web UI is opened as from other
+        machines (`https://<host>:47990`). Sunshine's CSRF protection rejects
+        any other origin (localhost always works).
       '';
     };
 

@@ -52,10 +52,11 @@ Session lifecycle:
    `ExecStartPost` runs `chvt 7` so the session becomes *active* (logind only
    grants DRM master + input devices to the active session). GDM and any
    local session stay alive, just inactive.
-3. Mango's built-in secondary headless backend provides `HEADLESS-1`
-   (unconditional in mango's source: `src/mango.c`, `wlr_headless_backend_create`).
-   The remote config gives it a `monitorrule` (resolution/scale/position 0,0).
-4. `remote-session.sh` (via `exec-once`, inside the session) turns every
+3. Mango always creates a secondary headless *backend*, but no output on it:
+   `remote-session.sh` (via `exec-once`, inside the session) creates
+   `HEADLESS-1` with `mmsg dispatch create_virtual_output`. The remote config
+   gives it a `monitorrule` (resolution/scale/position 0,0).
+4. `remote-session.sh` then turns every
    non-`HEADLESS` output off with `wlr-randr` (physical monitors go dark),
    exports `WAYLAND_DISPLAY` to the user manager and starts `pipewire`,
    `wireplumber` and `sunshine` as user services.
@@ -111,6 +112,13 @@ work.
   `MANGO_INSTANCE_SIGNATURE` + `mmsg get all-monitors`).
 - DRM master errors in mango ("failed to become DRM master" etc.) mean the
   session is not active on the seat → check `chvt` / `fgconsole`.
+- sunshine logs an empty `Wayland monitor list` / "Unable to initialize
+  capture method": `HEADLESS-1` was not created — check `wlr-randr` inside
+  the session and the `remote-session` lines in `journalctl -u remote-studio`.
+  Encoder probes then all fail too (the `CAP_SYS_ADMIN` lines are harmless:
+  only KMS capture needs it).
+- Web UI "CSRF Protection Error": the origin you opened it from is not in
+  `webUiHosts`.
 - If input from moonlight does nothing: check the uinput device exists
   (`ls /dev/uinput`, `uinput` module loaded — `hardware.uinput.enable` comes
   from the sunshine module), check group membership
@@ -151,6 +159,7 @@ NixOS side (`extra.remoteStudio`):
 | --- | --- | --- |
 | `enable` | `false` | enable the whole feature |
 | `user` | `"simon"` | user owning the session |
+| `webUiHosts` | `[ hostName ]` | hosts the web UI may be opened as (`https://<host>:47990`, CSRF) |
 | `passwordless` | `true` | polkit: `user` may start/stop the unit without a password |
 | `vt` | `7` | VT taken over by the session (GDM: tty1, autovt gettys: tty2-6) |
 

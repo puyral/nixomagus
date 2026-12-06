@@ -121,6 +121,7 @@ in
         output_name = "HEADLESS-1";
         # fail loudly rather than silently falling back to software encoding
         encoder = "vaapi";
+        csrf_allowed_origins = lib.concatMapStringsSep "," (h: "https://${h}:47990") cfg.webUiHosts;
       };
       applications.apps = [
         {
