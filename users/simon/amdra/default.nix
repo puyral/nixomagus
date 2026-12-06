@@ -19,6 +19,7 @@
     logseq.enable = true;
     wallpaper.enable = true;
     sway.enable = true;
+    remoteStudio.enable = true;
     mangowc = {
       enable = true;
       monitors = [
