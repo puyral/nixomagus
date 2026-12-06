@@ -16,7 +16,7 @@ in
     ./backup
     ./ai.nix
     ./hermes.nix
-    ./homeassistant.nix
+    ./homeassistant
   ];
   virtualisation.docker.autoPrune.enable = true;
 
@@ -96,7 +96,7 @@ in
       enable = true;
       disks = {
         # boot
-        "nvme-SAMSUNG_MZVLB256HAHQ-00000_S444NB0K507384" = "boot NVMe";
+        "nvme-SAMSUNG_MZVLB256HAHQ-00000_S444NB0K507384" = "Boot NVMe";
         #"ata-INTENSO_SSD_1642403001004929" # dead
         #"ata-INTENSO_SSD_1642403001012229" # dead
         "wwn-0x500a0751e608b583" = "Incus SSD"; # Crucial MX500 250GB (Incus ssd pool)

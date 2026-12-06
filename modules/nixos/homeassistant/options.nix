@@ -22,5 +22,35 @@
         scripts, scenes) stays imperative.
       '';
     };
+    dashboards = mkOption {
+      description = ''
+        Declarative (read-only, YAML mode) dashboards, keyed by URL path
+        (which must contain a hyphen). UI-made dashboards are unaffected.
+      '';
+      default = { };
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            title = mkOption { type = types.str; };
+            icon = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+            };
+            show_in_sidebar = mkOption {
+              type = types.bool;
+              default = true;
+            };
+            require_admin = mkOption {
+              type = types.bool;
+              default = false;
+            };
+            views = mkOption {
+              type = types.listOf (pkgs.formats.yaml { }).type;
+              description = "Lovelace views";
+            };
+          };
+        }
+      );
+    };
   };
 }

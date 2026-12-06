@@ -72,6 +72,19 @@ in
                   ];
                 };
                 logger.default = "warning";
+                lovelace.dashboards = lib.mapAttrs (url: dashboard: {
+                  mode = "yaml";
+                  # absolute store path: HA resolves it relative to configDir
+                  filename = "${(pkgs.formats.yaml { }).generate "dashboard-${url}.yaml" {
+                    inherit (dashboard) title views;
+                  }}";
+                  inherit (dashboard)
+                    title
+                    icon
+                    show_in_sidebar
+                    require_admin
+                    ;
+                }) cfg.dashboards;
               }
               cfg.settings
             ];
