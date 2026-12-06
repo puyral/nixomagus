@@ -6,23 +6,137 @@
 }:
 let
   cfg = config.extra.homeassistant;
-  name = "homeassistant";
+  # Container name must keep "ve-${name}" under 16 chars (Linux IFNAMSIZ limit)
+  name = "hass";
   port = 8123;
+  configDir = "/var/lib/hass";
+  hostTimeZone = config.time.timeZone;
 in
 {
   imports = [ ./options.nix ];
 
   config = lib.mkIf cfg.enable {
-    virtualisation.oci-containers.containers.${name} = {
-      image = "homeassistant/home-assistant:latest";
-      volumes = [ "${config.params.locations.containers}/homeassistant:/config:rw" ];
+    containers.${name} = {
       autoStart = true;
+      ephemeral = true;
+      bindMounts = {
+        "${configDir}" = {
+          hostPath = cfg.dataDir;
+          isReadOnly = false;
+        };
+      };
+
+      config =
+        { pkgs, ... }:
+        let
+          wnsm = pkgs.callPackage ./wnsm.nix { };
+          nixCustomComponents = [
+            pkgs.home-assistant-custom-components.better_thermostat
+            pkgs.home-assistant-custom-components.browser-mod
+            wnsm
+          ];
+          nixCustomComponentDomains = map (c: c.domain) nixCustomComponents;
+        in
+        {
+          time.timeZone = hostTimeZone;
+
+          services.home-assistant = {
+            enable = true;
+            inherit configDir;
+
+            # Keep the existing configuration.yaml on disk untouched
+            # (themes, automations/scripts/scenes includes, http.trusted_proxies, logger).
+            config = null;
+
+            # NixOS HA disables runtime pip installs (skipPip = true), so every
+            # built-in integration configured via .storage/core.config_entries
+            # must be declared here for its Python dependencies and helper binaries
+            # (e.g. go2rtc, ping for wake_on_lan) to be bundled.
+            extraComponents = [
+              "analytics"
+              "backup"
+              "default_config"
+              "esphome"
+              "go2rtc"
+              "google_translate"
+              "isal"
+              "matter"
+              "met"
+              "min_max"
+              "mobile_app"
+              "mqtt"
+              "otbr"
+              "radio_browser"
+              "shopping_list"
+              "sun"
+              "systemmonitor"
+              "thread"
+              "wake_on_lan"
+            ];
+
+            customComponents = nixCustomComponents;
+
+            # Extra Python packages in HA's environment:
+            # - aiogithubapi: required by the existing custom_components/hacs install
+            # - zlib-ng: faster compression backend used by HA
+            extraPackages =
+              ps: with ps; [
+                aiogithubapi
+                zlib-ng
+              ];
+          };
+
+          # Prepare the bind-mounted config directory before home-assistant.service starts:
+          # 1. Move pre-existing non-symlink directories for Nix-managed custom
+          #    components aside so HA's preStart `ln -fns` does not fail with
+          #    "cannot overwrite directory".
+          # 2. Ensure files under configDir are owned by hass:hass (the previous
+          #    Docker container ran as root:root with 0600 files in .storage/).
+          systemd.services.home-assistant-prepare = {
+            description = "Prepare Home Assistant config directory for NixOS service";
+            before = [ "home-assistant.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+            };
+            script = ''
+              backupDir="${configDir}/custom_components.pre-nix-backup"
+              for domain in ${lib.escapeShellArgs nixCustomComponentDomains}; do
+                target="${configDir}/custom_components/$domain"
+                if [ -d "$target" ] && [ ! -L "$target" ]; then
+                  mkdir -p "$backupDir"
+                  rm -rf "$backupDir/$domain"
+                  mv "$target" "$backupDir/$domain"
+                fi
+              done
+
+              ${pkgs.findutils}/bin/find "${configDir}" \
+                \( ! -user hass -o ! -group hass \) \
+                -exec ${pkgs.coreutils}/bin/chown -h hass:hass {} +
+            '';
+          };
+
+          systemd.services.home-assistant = {
+            requires = [ "home-assistant-prepare.service" ];
+            after = [ "home-assistant-prepare.service" ];
+          };
+        };
     };
-    virtualisation.oci-containers.proxy.containers.${name} = {
-      inherit port;
-      gzip-bomb.enable = true;
+
+    extra.containers.${name} = {
+      nginx = [
+        {
+          inherit port;
+          name = "homeassistant";
+          enable = true;
+          gzip-bomb.enable = true;
+        }
+      ];
     };
-    # TODO: move to a container to free port 8081
+
+    # Kept on the host rather than in a separate container because Thread (OTBR)
+    # and Matter require direct L2/IPv6 multicast, Router Advertisements (RIO),
+    # wpan0 routing, and mDNS on enp10s0, and HA's existing config entries already
+    # point to 192.168.0.2:8081 (OTBR) and ws://192.168.0.2:5580/ws (Matter).
     services.openthread-border-router = {
       enable = true;
       web = {
@@ -36,7 +150,6 @@ in
       };
       openFirewall = true;
       backboneInterfaces = [ "enp10s0" ];
-      # also set the backbone interface to your NAS's LAN NIC (check option name)
       rest.listenAddress = "0.0.0.0";
     };
 
@@ -54,7 +167,5 @@ in
       };
       openFirewall = true;
     };
-    # services.home-assistant.extraComponents = [ "otbr" "thread" "matter" ];
   };
-
 }
