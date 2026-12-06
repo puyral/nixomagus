@@ -70,12 +70,9 @@ in
               };
             };
           });
-          default = [];
         };
       };
     };
-    # Off by default: hosts opt in (enable + metrics) from their own config.
-    default = { enable = false; };
   };
 
   config = lib.mkIf (enable && cfg.enable) {
