@@ -48,7 +48,7 @@ in
 
       llama-swap = {
         enable = true;
-        llamaCppPackage = pkgs-unstable.llama-cpp-vulkan;
+        llamaCppPackage = pkgs-unstable.llama-cpp-sycl;
         ttl = 300;
         models = [
           {
