@@ -18,6 +18,8 @@ let
   entity = id: "sensor.${slug (name id)}";
 
   zenoHealthName = "Dynas Zeno health";
+  # zigbee2mqtt plug the server is powered through
+  serverPower = "sensor.server_power";
   # zfs_exporter health codes, in order
   poolStates = [ "ONLINE" "DEGRADED" "FAULTED" "OFFLINE" "UNAVAIL" "REMOVED" "SUSPENDED" ];
 in
@@ -35,6 +37,8 @@ in
             id: query:
             query
             // {
+              # at most two decimals
+              expr = "round(${query.expr}, 0.01)";
               name = name id;
               unique_id = "dynas_${id}";
             }
@@ -61,7 +65,7 @@ in
       title = "Dynas monitoring";
       icon = "mdi:monitor-heart";
       views = import ./dashboard.nix {
-        inherit lib sensors entity;
+        inherit lib sensors entity serverPower;
         zenoHealth = "sensor.${slug zenoHealthName}";
       };
     };

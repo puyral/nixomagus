@@ -30,7 +30,8 @@ rec {
   };
 
   system = {
-    cpu_load_1m = { name = "CPU load (1m)"; expr = "node_load1"; state_class = "measurement"; };
+    # 1 min load average, as a percentage of the CPU count
+    cpu_load = percent ''100 * node_load1 / count(node_cpu_seconds_total{mode="idle"})'' // { name = "CPU load"; };
     cpu_usage = percent ''100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))'' // { name = "CPU usage"; };
     ram_used = percent "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)" // { name = "RAM used"; };
     ram_free = { name = "RAM free"; expr = "node_memory_MemAvailable_bytes / ${GiB}"; unit_of_measurement = "GiB"; };
@@ -50,19 +51,19 @@ rec {
 
   arc = {
     arc_size = { name = "ARC size"; expr = "node_zfs_arc_size / ${GiB}"; unit_of_measurement = "GiB"; };
-    arc_hit_ratio = percent "node_zfs_arc_hits / (node_zfs_arc_hits + node_zfs_arc_misses) * 100" // { name = "ARC hit ratio"; };
+    arc_hit_ratio = percent "100 * rate(node_zfs_arc_hits[5m]) / (rate(node_zfs_arc_hits[5m]) + rate(node_zfs_arc_misses[5m]))" // { name = "ARC hit ratio"; };
+    # L2ARC lookups only happen on ARC misses: use a longer window so that
+    # it is never 0/0
+    l2arc_hit_ratio = percent "100 * rate(node_zfs_arc_l2_hits[1h]) / (rate(node_zfs_arc_l2_hits[1h]) + rate(node_zfs_arc_l2_misses[1h]))" // { name = "L2ARC hit ratio"; };
     arc_ram_hits = gauge "1/s" "rate(node_zfs_arc_mfu_hits[5m]) + rate(node_zfs_arc_mru_hits[5m])" // { name = "ARC RAM hits"; };
     arc_l2_hits = gauge "1/s" "rate(node_zfs_arc_l2_hits[5m])" // { name = "ARC L2 hits"; };
     l2arc_used = { name = "L2ARC used"; expr = "node_zfs_arc_l2_size / ${GiB}"; unit_of_measurement = "GiB"; };
   };
 
   gpu = {
-    # The xe driver has no instantaneous power sensor, only a card energy
-    # counter (energy1_input, hwmon via the PMT telemetry on Battlemage).
-    gpu_power = gauge "W" ''rate(node_hwmon_energy_joule_total{chip="${gpuChip}",sensor="energy1"}[5m])'' // {
-      name = "GPU power";
-      device_class = "power";
-    };
+    # No GPU power: the xe driver only has a card energy counter
+    # (hwmon energy1_input, Battlemage PMT telemetry), and it is not exposed
+    # on dynas.
     gpu_frequency = gauge "MHz" "gpu_cur_freq_mhz" // { name = "GPU frequency"; };
   };
 
@@ -80,8 +81,8 @@ rec {
     };
 
   # S.M.A.R.T. temperatures (smartctl exporter) of the disks watched by
-  # smartd, labelled with their /dev/disk/by-id name. A spun-down disk has
-  # no reading (its sensor is unavailable until it wakes up).
+  # smartd, labelled with their /dev/disk/by-id name. Spun-down disks are
+  # not woken up: they keep their last reading.
   driveTemps = lib.mapAttrs' (disk: name: {
     # keyed by the disk id: renaming a disk keeps the same HA entity
     name = "drive_${lib.replaceStrings [ "-" "." ] [ "_" "_" ] disk}_temp";

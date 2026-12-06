@@ -5,6 +5,7 @@
   sensors,
   entity,
   zenoHealth,
+  serverPower,
 }:
 let
   inherit (sensors) all;
@@ -25,13 +26,25 @@ let
   };
   gauge = id: max: card "gauge" id // { inherit max; };
   tile = card "tile";
-  graph = id: card "sensor" id // { graph = "line"; };
-  entities = title: group: {
+  entities = title: ids: {
     type = "entities";
     inherit title;
     show_header_toggle = false;
-    entities = map entity (byName (lib.attrNames group));
+    entities = map entity ids;
   };
+  # One plot per unit: entities with different units end up stacked in the
+  # same card.
+  graph = title: ids: {
+    type = "history-graph";
+    inherit title;
+    hours_to_show = 24;
+    entities = map (id: {
+      entity = entity id;
+      inherit (all.${id}) name;
+    }) ids;
+  };
+
+  nics = lib.attrNames sensors.linkSpeeds;
 in
 [
   {
@@ -41,61 +54,86 @@ in
     cards = [
       (heading "System")
       (row [
-        (gauge "cpu_load_1m" 12)
+        (gauge "cpu_load" 100)
         (gauge "cpu_usage" 100)
         (gauge "ram_used" 100)
         (gauge "root_used" 100)
       ])
-      (row [
-        (tile "ram_free")
-        (tile "root_free")
+      (tile "ram_free")
+      (graph "CPU & RAM" [
+        "cpu_load"
+        "cpu_usage"
+        "ram_used"
       ])
 
-      (heading "Zeno")
+      (heading "Power")
+      {
+        type = "gauge";
+        entity = serverPower;
+        name = "Server power";
+        max = 250;
+      }
+      {
+        type = "history-graph";
+        title = "Server power";
+        hours_to_show = 24;
+        entities = [ serverPower ];
+      }
+
+      (heading "Storage")
       (row [
         (gauge "zeno_used" 100)
         (tile "zeno_free")
+        (tile "root_free")
       ])
       {
         type = "tile";
         entity = zenoHealth;
         name = "Zeno health";
       }
+      (graph "Free space" [
+        "root_free"
+        "zeno_free"
+      ])
+      (graph "Disk throughput" [
+        "disk_read"
+        "disk_write"
+      ])
 
       (heading "Temperatures")
-      (entities "System & NVMe" sensors.hwmonTemps)
-      (entities "Drives (S.M.A.R.T.)" sensors.driveTemps)
+      (entities "System & NVMe" (lib.attrNames sensors.hwmonTemps))
+      (graph "Drives (S.M.A.R.T.)" (byName (lib.attrNames sensors.driveTemps)))
 
       (heading "Network")
       (row (
         lib.concatMap (dev: [
           (gauge "${dev}_in" sensors.linkSpeeds.${dev})
           (gauge "${dev}_out" sensors.linkSpeeds.${dev})
-        ]) (lib.attrNames sensors.linkSpeeds)
+        ]) nics
       ))
-
-      (heading "Disk")
-      (row [
-        (graph "disk_read")
-        (graph "disk_write")
-      ])
+      (graph "Inbound" (map (dev: "${dev}_in") nics))
+      (graph "Outbound" (map (dev: "${dev}_out") nics))
 
       (heading "ZFS ARC")
       (row [
         (gauge "arc_hit_ratio" 100)
+        (gauge "l2arc_hit_ratio" 100)
         (tile "arc_size")
         (tile "l2arc_used")
       ])
-      (row [
-        (graph "arc_ram_hits")
-        (graph "arc_l2_hits")
+      (graph "ARC size" [
+        "arc_size"
+        "l2arc_used"
+      ])
+      (graph "ARC hits" [
+        "arc_ram_hits"
+        "arc_l2_hits"
+        "arc_hit_ratio"
+        "l2arc_hit_ratio"
       ])
 
       (heading "GPU (Arc B580)")
-      (row [
-        (gauge "gpu_power" 200)
-        (gauge "gpu_frequency" 2800)
-      ])
+      (gauge "gpu_frequency" 2800)
     ];
   }
 ]
