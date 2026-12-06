@@ -144,6 +144,11 @@ in
       toRemote.enable = true;
     };
 
+    # Receive the vaultwarden backups pushed by ovh-fr into
+    # /mnt/Zeno/containers, where the usual snapshot/replication
+    # utilities pick them up.
+    bitwarden.backup.receive.enable = true;
+
     ntfy = {
       enable = true;
       url = "ntfy";

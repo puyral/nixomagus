@@ -52,7 +52,17 @@
       extraDomain = "headscale";
     };
     authelia.enable = true;
-    bitwarden.enable = true;
+    bitwarden = {
+      enable = true;
+      backup = {
+        # Refresh the local backup mirror hourly (upstream default is daily).
+        frequency = "hourly";
+        push = {
+          enable = true;
+          host = "vaultwarden-backup@${config.ips.dynas}";
+        };
+      };
+    };
     mount-containers.enable = true;
     mail-server = {
       enable = true;
@@ -62,5 +72,11 @@
         local = "${config.extra.mount-containers.localPath}/mail-server/mails";
       };
     };
+  };
+
+  # The vaultwarden backup push connects to dynas over the tailnet; pin its
+  # host key (the push uses strict host key checking).
+  programs.ssh.knownHosts."${config.ips.dynas}" = {
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICTr3wZHAk4NWdmYGVXsu+9ywZXAW867EtdbH4NOl1Id";
   };
 }

@@ -55,6 +55,11 @@ creation_rules:
     age:
     - *dynas
 
+  - path_regex: modules/nixos/bitwarden/backup\.sops-secret\..*$
+    pgp: *gpg
+    age:
+    - *ovh-fr
+
   - path_regex: configuration/dynas/services/forgejo-runner/.*\.sops-secret.*$
     pgp: *gpg
     age:
