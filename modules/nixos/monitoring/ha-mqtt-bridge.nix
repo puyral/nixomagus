@@ -93,11 +93,13 @@ in
         mqttPort = toString cfg.mqttPort;
         intervalSeconds = toString cfg.intervalSeconds;
         # One line per metric: objectId|promql|name|unit|device_class|state_class|icon
+        # Trailing newline: the bridge's `while read` loop would silently
+        # skip a final line without one (lost the last metric once).
         metricsFile = pkgs.writeText "ha-mqtt-bridge-metrics.txt"
           (builtins.concatStringsSep "\n" (
             map (m: "${m.objectId}|${m.promql}|${m.name}|${m.unit}|${m.deviceClass}|${m.stateClass}|${m.icon}")
                 cfg.metrics
-          ));
+          ) + "\n");
       });
     };
   };

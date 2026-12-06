@@ -23,9 +23,11 @@ while true; do
         model=$(smartctl -i "$dev" 2>/dev/null \
           | awk -F': *' '/Model Number/ {gsub(/^ +| +$/, "", $2); print $2; exit}')
         # Temperature attribute: "Temperature_Celsius" (SATA/NVMe) or
-        # "Airflow_Temperature_Celsius"; RAW_VALUE is field 9.
+        # "Airflow_Temperature_Celsius"; in the smartctl -A table the
+        # RAW_VALUE is field 10 (ID# NAME FLAG VALUE WORST THRESH TYPE
+        # UPDATED WHEN_FAILED RAW_VALUE).
         temp=$(smartctl -A "$dev" 2>/dev/null \
-          | awk '$2 ~ /Temperature_Celsius$/ {print $9; exit}')
+          | awk '$2 ~ /Temperature_Celsius$/ {print $10; exit}')
         printf '%s\n' "$temp" | grep -qE '^[0-9]+$' || continue
         model=${model//\\/\\\\}
         model=${model//\"/\\\"}
