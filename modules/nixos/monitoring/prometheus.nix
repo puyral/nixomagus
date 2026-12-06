@@ -27,10 +27,10 @@ lib.mkIf enable {
           # recent node_exporter builds enable it by default.
           "zfs"
           # NOTE: there is no "smartmon" collector in node_exporter (it dies
-          # with "unknown long flag '--collector.smartmon'"). SMART drive
-          # temperatures are written to the textfile collector by
-          # prometheus-smartmon-exporter (smartmon_temp_celsius) and
-          # consumed by the HA MQTT bridge (ha-mqtt-bridge.nix).
+          # with "unknown long flag '--collector.smartmon'"). S.M.A.R.T. drive
+          # metrics are written to the textfile collector by
+          # prometheus-smartmon-exporter (vendored smartmon.sh) and consumed
+          # by HA via the prometheus_sensor custom integration.
         ];
         extraFlags = [ "--collector.textfile.directory=/var/lib/prometheus-node-exporter-textfiles" ];
         port = cfg.port + 1;
@@ -103,15 +103,20 @@ lib.mkIf enable {
     };
   };
 
+  # S.M.A.R.T. drive metrics: vendored upstream smartmon.sh (see its header
+  # for provenance/license) run in a loop by prometheus-smartmon-exporter.sh,
+  # writing smartmon.prom for the textfile collector above.
   systemd.services.prometheus-smartmon-exporter = {
-    description = "Export SMART drive temperatures to prometheus textfile collector";
+    description = "Export S.M.A.R.T. drive metrics to prometheus textfile collector";
     wantedBy = [ "multi-user.target" ];
-    after = [ "smartd.service" ];
     script = builtins.readFile ./prometheus-smartmon-exporter.sh;
     serviceConfig = {
       Restart = "always";
       RestartSec = "30s";
-      Environment = "PATH=${pkgs.smartmontools}/bin";
+      Environment = ''
+        PATH=${pkgs.bash}/bin:${pkgs.smartmontools}/bin:${pkgs.jq}/bin:/run/wrappers/bin
+        SMARTMON_SCRIPT=${./smartmon.sh}
+      '';
     };
   };
 }

@@ -33,6 +33,7 @@ in
           nixCustomComponents = [
             pkgs.home-assistant-custom-components.better_thermostat
             pkgs.home-assistant-custom-components.browser-mod
+            pkgs.home-assistant-custom-components.prometheus_sensor
             wnsm
           ];
           nixCustomComponentDomains = map (c: c.domain) nixCustomComponents;
@@ -108,6 +109,26 @@ in
                   mv "$target" "$backupDir/$domain"
                 fi
               done
+
+              ${lib.optionalString (cfg.prometheusSensorYaml != null) ''
+                # prometheus_sensor platform (custom integration): keep a
+                # copy of the nix-managed queries file in the config dir and
+                # idempotently !include it into configuration.yaml (which is
+                # otherwise left on disk untouched).
+                SENSOR_YAML="${cfg.dataDir}/dynas-prometheus-sensors.yaml"
+                cp -f "${cfg.prometheusSensorYaml}" "$SENSOR_YAML"
+                ${pkgs.coreutils}/bin/chown -h hass:hass "$SENSOR_YAML"
+                HA_CONFIG="${cfg.dataDir}/configuration.yaml"
+                if [ -f "$HA_CONFIG" ]; then
+                  if grep -q '^sensor:' "$HA_CONFIG"; then
+                    echo "home-assistant-prepare: configuration.yaml already has a 'sensor:' section; skipping prometheus_sensor include (merge manually)" >&2
+                  elif ! grep -q 'dynas-prometheus-sensors.yaml' "$HA_CONFIG"; then
+                    printf '\n# Nix-managed: prometheus_sensor platform (modules/nixos/homeassistant)\nsensor: !include dynas-prometheus-sensors.yaml\n' >> "$HA_CONFIG"
+                  fi
+                else
+                  echo "home-assistant-prepare: $HA_CONFIG not found; cannot add prometheus_sensor include" >&2
+                fi
+              ''}
 
               ${pkgs.findutils}/bin/find "${configDir}" \
                 \( ! -user hass -o ! -group hass \) \

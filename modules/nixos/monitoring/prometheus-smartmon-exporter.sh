@@ -1,41 +1,23 @@
 #!/usr/bin/env bash
-# Export S.M.A.R.T. drive temperatures (smartmon_temp_celsius) to the
-# prometheus textfile collector. There is no smartmon collector in
-# node_exporter, so this script provides the metric (consumed by the HA
-# MQTT bridge, which publishes one sensor per drive).
+# Loop wrapper for the vendored smartmon.sh (see smartmon.sh header for
+# provenance). Runs the full S.M.A.R.T. scan every 60s and publishes
+# smartmon.prom for the prometheus textfile collector.
 # Used by systemd.services.prometheus-smartmon-exporter (prometheus.nix).
+# Consumed by HA via the prometheus_sensor custom integration (see
+# modules/nixos/homeassistant) — no MQTT bridge involved.
 set -u
 
-DIR=/var/lib/prometheus-node-exporter-textfiles
-OUT="$DIR/smartmon.prom"
+: "${SMARTMON_SCRIPT:?SMARTMON_SCRIPT must be set (path to smartmon.sh)}"
 
+DIR=/var/lib/prometheus-node-exporter-textfiles
 mkdir -p "$DIR"
 while true; do
-  (
-    echo "# HELP smartmon_temp_celsius S.M.A.R.T. drive temperature in Celsius"
-    echo "# TYPE smartmon_temp_celsius gauge"
-    if command -v smartctl >/dev/null 2>&1; then
-      # smartctl --scan lists sda, sdb, nvme0, ... (one per line)
-      while IFS= read -r dev; do
-        [ -n "$dev" ] || continue
-        # Keep only the device name part (scan may print /dev/sda or nvme0).
-        dname=${dev##*/}
-        model=$(smartctl -i "$dev" 2>/dev/null \
-          | awk -F': *' '/Model Number/ {gsub(/^ +| +$/, "", $2); print $2; exit}')
-        # Temperature attribute: "Temperature_Celsius" (SATA/NVMe) or
-        # "Airflow_Temperature_Celsius"; in the smartctl -A table the
-        # RAW_VALUE is field 10 (ID# NAME FLAG VALUE WORST THRESH TYPE
-        # UPDATED WHEN_FAILED RAW_VALUE).
-        temp=$(smartctl -A "$dev" 2>/dev/null \
-          | awk '$2 ~ /Temperature_Celsius$/ {print $10; exit}')
-        printf '%s\n' "$temp" | grep -qE '^[0-9]+$' || continue
-        model=${model//\\/\\\\}
-        model=${model//\"/\\\"}
-        printf 'smartmon_temp_celsius{device="%s",model="%s"} %s\n' \
-          "$dname" "${model:-unknown}" "$temp"
-      done < <(smartctl --scan 2>/dev/null | awk '{print $1}')
-    fi
-  ) > "$OUT.tmp.$$"
-  mv "$OUT.tmp.$$" "$OUT"
+  # On a failed scan keep the previous file (last known values) rather
+  # than wiping the metrics.
+  if "$SMARTMON_SCRIPT" --seagate_special > "$DIR/smartmon.prom.tmp.$$" 2>/dev/null; then
+    mv -f "$DIR/smartmon.prom.tmp.$$" "$DIR/smartmon.prom"
+  else
+    rm -f "$DIR/smartmon.prom.tmp.$$"
+  fi
   sleep 60
 done

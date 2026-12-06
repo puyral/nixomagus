@@ -6,6 +6,9 @@
       80
       443
       8384
+      # Prometheus API: the HA container's prometheus_sensor integration
+      # queries dynas' Prometheus across the container bridge.
+      9001
     ];
     trustedInterfaces = [ "enp13s0" ];
     # allowedUDPPortRanges = [
