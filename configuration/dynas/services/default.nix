@@ -16,6 +16,7 @@ in
     ./backup
     ./ai.nix
     ./hermes.nix
+    ./homeassistant.nix
   ];
   virtualisation.docker.autoPrune.enable = true;
 
@@ -29,7 +30,6 @@ in
   };
 
   extra = {
-    homeassistant.enable = true;
     syncthing = {
       enable = true;
       guiAddress = "0.0.0.0:8384";
