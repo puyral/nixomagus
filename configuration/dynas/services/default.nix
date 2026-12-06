@@ -121,7 +121,7 @@ in
       };
     };
 
-    cache.enable = true;
+    cache.enable = false;
 
     tailscale.exitNode = {
       enable = true;
