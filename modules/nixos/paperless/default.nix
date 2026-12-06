@@ -238,7 +238,11 @@ in
       };
     };
     systemd.tmpfiles.rules = [
-      "d ${cfg.dataDir} 0755 root root -"
+      # Same owner as inside the container: the host re-applies this rule on every
+      # boot and `switch`, and a root-owned bind mount makes /data unwritable.
+      "d ${cfg.dataDir} 0750 ${toString config.ids.uids.paperless} ${
+        toString config.users.groups.${user}.gid
+      } -"
       "d ${cfg.dataDir}/ai 0755 root root -"
     ];
   };
