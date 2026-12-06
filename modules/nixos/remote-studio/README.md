@@ -170,5 +170,5 @@ home-manager side (`extra.remoteStudio`, in `users/simon/amdra`):
 | `enable` | `false` | generates remote mango config + session script |
 | `monitor.width/height` | `2560`/`1600` | HEADLESS-1 resolution |
 | `monitor.refresh` | `60` | HEADLESS-1 refresh rate |
-| `monitor.scale` | `2` | HEADLESS-1 scale (retina-ish) |
+| `monitor.scale` | `2` | HEADLESS-1 scale (fractional ok); runtime: `wlr-randr --output HEADLESS-1 --scale <s>` |
 | `autostart` | `[]` | extra commands run inside the session (e.g. `darktable &`) |

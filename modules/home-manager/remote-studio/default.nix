@@ -80,9 +80,14 @@ in
         description = "HEADLESS-1 (streamed) output refresh rate";
       };
       scale = mkOption {
-        type = types.int;
+        type = types.number;
         default = 2;
-        description = "HEADLESS-1 (streamed) output scale";
+        example = 1.5;
+        description = ''
+          HEADLESS-1 (streamed) output scale. The resolution follows the
+          moonlight client (sunshine prep-cmd); the scale stays this one. At
+          runtime: `wlr-randr --output HEADLESS-1 --scale <s>` in the session.
+        '';
       };
     };
 
