@@ -61,6 +61,17 @@ in
       '';
     };
 
+    # GDM >= 51 checks this action on CreateRemoteDisplay; the matching rule
+    # ships with gnome-remote-desktop 51.1 (upstream 01d6d76). Backport it.
+    security.polkit.extraConfig = lib.mkIf (lib.versionOlder pkgs.gnome-remote-desktop.version "51.1") ''
+      polkit.addRule(function(action, subject) {
+        if (action.id === "org.gnome.displaymanager.displayfactory.manage-user-displays" &&
+            subject.user === "gnome-remote-desktop" &&
+            subject.system_unit === "gnome-remote-desktop.service")
+          return polkit.Result.YES;
+      });
+    '';
+
     # Runs inside the remote greeter and the remote user session and receives
     # the client from the system daemon. Upstream: `WantedBy=gnome-session.target`.
     systemd.user.services.gnome-remote-desktop-handover.wantedBy = [ "gnome-session.target" ];
