@@ -5,6 +5,7 @@
     ./prometheus.nix
     ./loki.nix
     ./promtail.nix
+    ./ha-mqtt-bridge.nix
   ];
   options.extra.monitoring = with lib; {
     enable = mkEnableOption "monitoring";
