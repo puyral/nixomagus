@@ -20,24 +20,25 @@ let
   temperature = expr: gauge "°C" expr // { device_class = "temperature"; };
   dataRate = expr: gauge "Mbit/s" "${expr} * 8 / 1000000" // { device_class = "data_rate"; };
 
-  # <id> = { <query> } -> unique_id "dynas_<id>"
-  forEach = xs: f: lib.listToAttrs (lib.concatMap f xs);
-
+  gpuChip = "0000:0f:01_0_0000:10:00_0";
   hwmonChips = {
     cpu = { name = "CPU"; chip = "pci0000:00_0000:00:18_3"; };
-    gpu = { name = "GPU"; chip = "0000:0f:01_0_0000:10:00_0"; };
+    gpu = { name = "GPU"; chip = gpuChip; };
     nic = { name = "NIC"; chip = "0000:03:09_0_0000:0d:00_0"; };
     nvme_0 = { name = "NVMe 0"; chip = "nvme_nvme0"; };
     nvme_1 = { name = "NVMe 1"; chip = "nvme_nvme1"; };
     nvme_2 = { name = "NVMe 2"; chip = "nvme_nvme2"; };
   };
-  # S.M.A.R.T. temperatures, from prometheus-smartmon-exporter
-  drives = [ "sda" "sdb" "sdc" "sdd" "sde" "sdf" "nvme0n1" "nvme1n1" "nvme2n1" ];
+  # S.M.A.R.T. temperatures (smartctl exporter) of the disks watched by
+  # smartd, labelled with their /dev/disk/by-id name. A spun-down disk has
+  # no reading (its sensor is unavailable until it wakes up).
+  drives = config.extra.smartd.disks;
   nics = {
     enp10s0 = { label = " (10GbE)"; suffix = "_10gbe"; };
     enp13s0 = { label = ""; suffix = ""; };
   };
 
+  # <id> = <query>; unique_id "dynas_<id>", name "Dynas <name>"
   sensors =
     {
       cpu_load_1m = { name = "CPU load (1m)"; expr = "node_load1"; state_class = "measurement"; };
@@ -53,7 +54,12 @@ let
       disk_read = gauge "MiB/s" "sum(rate(node_disk_read_bytes_total[5m])) / 1048576" // { name = "disk read"; };
       disk_write = gauge "MiB/s" "sum(rate(node_disk_written_bytes_total[5m])) / 1048576" // { name = "disk write"; };
 
-      gpu_power = gauge "W" "gpu_power_w" // { name = "GPU power"; device_class = "power"; };
+      # The xe driver has no instantaneous power sensor, only a card energy
+      # counter (energy1_input, hwmon via the PMT telemetry on Battlemage).
+      gpu_power = gauge "W" ''rate(node_hwmon_energy_joule_total{chip="${gpuChip}",sensor="energy1"}[5m])'' // {
+        name = "GPU power";
+        device_class = "power";
+      };
       gpu_frequency = gauge "MHz" "gpu_cur_freq_mhz" // { name = "GPU frequency"; };
 
       arc_size = { name = "ARC size"; expr = "node_zfs_arc_size / ${GiB}"; unit_of_measurement = "GiB"; };
@@ -66,28 +72,25 @@ let
       name = "${id}_temp";
       value = temperature ''max(node_hwmon_temp_celsius{chip="${chip}"})'' // { name = "${name} temp"; };
     }) hwmonChips
-    // forEach drives (disk: [
-      {
-        name = "drive_${disk}_temp";
-        value = temperature ''smartmon_temperature_current{disk="/dev/${disk}"}'' // { name = "drive ${disk} temp"; };
-      }
-    ])
-    // forEach (lib.attrNames nics) (
+    // lib.mapAttrs' (disk: name: {
+      # keyed by the disk id: renaming a disk keeps the same HA entity
+      name = "drive_${lib.replaceStrings [ "-" "." ] [ "_" "_" ] disk}_temp";
+      value = temperature ''smartctl_device_temperature{device="${disk}",temperature_type="current"}'' // {
+        name = "${name} temp";
+      };
+    }) drives
+    // lib.concatMapAttrs (
       dev:
+      { label, suffix }:
       let
-        inherit (nics.${dev}) label suffix;
         direction = dir: metric: {
-          name = "${dev}_${dir}${suffix}";
-          value = dataRate ''rate(node_network_${metric}_bytes_total{device="${dev}"}[5m])'' // {
+          "${dev}_${dir}${suffix}" = dataRate ''rate(node_network_${metric}_bytes_total{device="${dev}"}[5m])'' // {
             name = "${dev} ${dir}${label}";
           };
         };
       in
-      [
-        (direction "in" "receive")
-        (direction "out" "transmit")
-      ]
-    );
+      direction "in" "receive" // direction "out" "transmit"
+    ) nics;
 in
 {
   extra.homeassistant = {

@@ -6,15 +6,18 @@
 }:
 let
   cfg = config.extra.smartd;
-  enabled = cfg.enable && (cfg.disks != [ ]);
+  enabled = cfg.enable && (cfg.disks != { });
 in
 {
   options.extra.smartd = with lib; {
     enable = mkEnableOption "S.M.A.R.T. deamon";
     disks = mkOption {
-      type = types.listOf types.str;
-      default = [ ];
-      description = "list of disk ids";
+      type = types.attrsOf types.str;
+      default = { };
+      example = {
+        "wwn-0x5000039b38d17cf2" = "Toshiba 10TB";
+      };
+      description = "Disks to monitor: /dev/disk/by-id name -> human-readable name (used in monitoring).";
     };
   };
 
@@ -27,7 +30,7 @@ in
     devices =
       let
         Disk = id: { device = "/dev/disk/by-id/${id}"; };
-        Disks = cfg.disks;
+        Disks = builtins.attrNames cfg.disks;
       in
       builtins.map Disk Disks ++ [ ];
 
