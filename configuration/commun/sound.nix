@@ -14,7 +14,7 @@
     pulse.enable = true;
     alsa.enable = true;
     alsa.support32Bit = true;
-    jack.enable = true;
   };
   services.pulseaudio.enable = false;
+  environment.systemPackages = [ pkgs.pipewire.jack ]; # pw-jack wrapper
 }
