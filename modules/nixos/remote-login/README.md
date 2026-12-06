@@ -56,14 +56,22 @@ session resolution on resize*.
 - `grdctl --system status` — RDP enabled, port, cert/key paths
 - in the remote session: `journalctl --user -u gnome-remote-desktop-handover -e`
 - `loginctl list-sessions` — remote sessions have no seat
-- encoder: the handover daemon logs whether it uses VAAPI/Vulkan or falls
-  back to software encoding
+- encoder: the handover daemon logs `[HWAccel.VAAPI] Successfully
+  initialized` or `[RDP] Did not initialize VAAPI` (software fallback, the
+  default here — see `hardwareEncoding`)
 
 ## Known limitations
 
 - Remote login does not attach to a session the user already has running
   locally; logging in remotely as the same user may terminate the local
   session (gnome-remote-desktop#350). Log out locally first.
+- VA-API H.264 is disabled by default (`hardwareEncoding`): with the macOS
+  Windows App the connection drops right after the handover into the user
+  session (`rdpgfx ... error 1359`, client error 0x200d,
+  gnome-remote-desktop#390).
+- The macOS Windows App needs `use redirection server name:i:1` in the
+  exported `.rdp` file, otherwise it shows a black screen after the first
+  redirection.
 - Only sessions that can run headless (GNOME) are offered at the remote
   greeter — not mango/sway.
 
@@ -73,4 +81,5 @@ session resolution on resize*.
 | --- | --- | --- |
 | `enable` | `false` | enable remote login |
 | `port` | `3389` | RDP port |
+| `hardwareEncoding` | `false` | VA-API H.264 in the session daemons (see limitations) |
 | `openFirewall` | `false` | open `port` everywhere (trusted interfaces such as tailscale0 already reach it) |

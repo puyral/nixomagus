@@ -74,7 +74,12 @@ in
 
     # Runs inside the remote greeter and the remote user session and receives
     # the client from the system daemon. Upstream: `WantedBy=gnome-session.target`.
-    systemd.user.services.gnome-remote-desktop-handover.wantedBy = [ "gnome-session.target" ];
+    systemd.user.services.gnome-remote-desktop-handover = {
+      wantedBy = [ "gnome-session.target" ];
+      # g-r-d has no switch for this: point libva at a driver that does not
+      # exist, VA-API init fails and g-r-d falls back to software encoding.
+      environment = lib.mkIf (!cfg.hardwareEncoding) { LIBVA_DRIVER_NAME = "disabled"; };
+    };
 
     networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
   };
