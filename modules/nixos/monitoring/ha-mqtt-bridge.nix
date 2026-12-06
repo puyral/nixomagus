@@ -26,6 +26,85 @@ in
           type = lib.types.int;
           default = 30;
         };
+        # Add/remove bridged metrics here: one entry per sensor. The bridge
+        # publishes MQTT auto-discovery + states, so each entry becomes a
+        # sensor.<objectId> entity in Home Assistant automatically.
+        metrics = lib.mkOption {
+          description = "Metrics to bridge from Prometheus to Home Assistant";
+          type = lib.types.listOf (lib.types.submodule {
+            options = {
+              objectId = lib.mkOption {
+                type = lib.types.str;
+                description = "Home Assistant object id (entity becomes sensor.<objectId>)";
+              };
+              promql = lib.mkOption {
+                type = lib.types.str;
+                description = "PromQL expression evaluated as an instant query";
+              };
+              name = lib.mkOption {
+                type = lib.types.str;
+                description = "Display name in Home Assistant";
+              };
+              unit = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "Unit of measurement (empty = none)";
+              };
+              deviceClass = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "Home Assistant device class (empty = none)";
+              };
+              stateClass = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "Home Assistant state class, e.g. measurement (empty = none)";
+              };
+              icon = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "MDI icon (empty = none)";
+              };
+            };
+          });
+          default = [
+            # System
+            { objectId = "dynas_cpu_load1"; promql = "node_load1"; name = "CPU load (1m)"; stateClass = "measurement"; icon = "mdi:cpu-64-bit"; }
+            { objectId = "dynas_cpu_usage"; promql = "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))"; name = "CPU usage"; unit = "%"; stateClass = "measurement"; icon = "mdi:cpu-64-bit"; }
+            { objectId = "dynas_ram_percent"; promql = "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)"; name = "RAM used"; unit = "%"; stateClass = "measurement"; icon = "mdi:memory"; }
+            { objectId = "dynas_ram_free_gib"; promql = "node_memory_MemAvailable_bytes / 1073741824"; name = "RAM free (GiB)"; unit = "GiB"; icon = "mdi:memory"; }
+            { objectId = "dynas_root_free_gib"; promql = "node_filesystem_avail_bytes{mountpoint=\"/\"} / 1073741824"; name = "Root free (GiB)"; unit = "GiB"; icon = "mdi:harddisk"; }
+            { objectId = "dynas_root_used_percent"; promql = "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})"; name = "Root used"; unit = "%"; stateClass = "measurement"; icon = "mdi:harddisk"; }
+            # ZFS (zpool Zeno)
+            { objectId = "dynas_zeno_free_tib"; promql = "zfs_pool_free_bytes{pool=\"Zeno\"} / 1099511627776"; name = "Zeno free (TiB)"; unit = "TiB"; icon = "mdi:database"; }
+            { objectId = "dynas_zeno_used_percent"; promql = "100 * (1 - zfs_pool_free_bytes{pool=\"Zeno\"} / zfs_pool_size_bytes{pool=\"Zeno\"})"; name = "Zeno used"; unit = "%"; stateClass = "measurement"; icon = "mdi:database"; }
+            { objectId = "dynas_zeno_health"; promql = "zfs_pool_health{pool=\"Zeno\"}"; name = "Zeno health (1 = online)"; icon = "mdi:database-check"; }
+            # Temperatures
+            { objectId = "dynas_cpu_temp"; promql = "max(node_hwmon_temp_celsius{chip=\"pci0000:00_0000:00:18_3\"})"; name = "CPU temp"; unit = "°C"; deviceClass = "temperature"; stateClass = "measurement"; icon = "mdi:thermometer"; }
+            { objectId = "dynas_gpu_temp"; promql = "max(node_hwmon_temp_celsius{chip=\"0000:0f:01_0_0000:10:00_0\"})"; name = "GPU temp"; unit = "°C"; deviceClass = "temperature"; stateClass = "measurement"; icon = "mdi:thermometer"; }
+            { objectId = "dynas_nic_temp"; promql = "max(node_hwmon_temp_celsius{chip=\"0000:03:09_0_0000:0d:00_0\"})"; name = "NIC temp (enp13s0)"; unit = "°C"; deviceClass = "temperature"; stateClass = "measurement"; icon = "mdi:thermometer"; }
+            { objectId = "dynas_nvme0_temp"; promql = "max(node_hwmon_temp_celsius{chip=\"nvme_nvme0\"})"; name = "NVMe 0 temp"; unit = "°C"; deviceClass = "temperature"; stateClass = "measurement"; icon = "mdi:thermometer"; }
+            { objectId = "dynas_nvme1_temp"; promql = "max(node_hwmon_temp_celsius{chip=\"nvme_nvme1\"})"; name = "NVMe 1 temp"; unit = "°C"; deviceClass = "temperature"; stateClass = "measurement"; icon = "mdi:thermometer"; }
+            { objectId = "dynas_nvme2_temp"; promql = "max(node_hwmon_temp_celsius{chip=\"nvme_nvme2\"})"; name = "NVMe 2 temp"; unit = "°C"; deviceClass = "temperature"; stateClass = "measurement"; icon = "mdi:thermometer"; }
+            # Network (physical interfaces)
+            { objectId = "dynas_enp10s0_rx"; promql = "rate(node_network_receive_bytes_total{device=\"enp10s0\"}[5m]) * 8 / 1000000"; name = "enp10s0 in (10GbE)"; unit = "Mbit/s"; deviceClass = "data_rate"; stateClass = "measurement"; icon = "mdi:download-network"; }
+            { objectId = "dynas_enp10s0_tx"; promql = "rate(node_network_transmit_bytes_total{device=\"enp10s0\"}[5m]) * 8 / 1000000"; name = "enp10s0 out (10GbE)"; unit = "Mbit/s"; deviceClass = "data_rate"; stateClass = "measurement"; icon = "mdi:upload-network"; }
+            { objectId = "dynas_enp13s0_rx"; promql = "rate(node_network_receive_bytes_total{device=\"enp13s0\"}[5m]) * 8 / 1000000"; name = "enp13s0 in"; unit = "Mbit/s"; deviceClass = "data_rate"; stateClass = "measurement"; icon = "mdi:download-network"; }
+            { objectId = "dynas_enp13s0_tx"; promql = "rate(node_network_transmit_bytes_total{device=\"enp13s0\"}[5m]) * 8 / 1000000"; name = "enp13s0 out"; unit = "Mbit/s"; deviceClass = "data_rate"; stateClass = "measurement"; icon = "mdi:upload-network"; }
+            # Disk I/O
+            { objectId = "dynas_disk_read"; promql = "sum(rate(node_disk_read_bytes_total[5m])) / 1048576"; name = "Disk read"; unit = "MiB/s"; stateClass = "measurement"; icon = "mdi:harddisk"; }
+            { objectId = "dynas_disk_write"; promql = "sum(rate(node_disk_written_bytes_total[5m])) / 1048576"; name = "Disk write"; unit = "MiB/s"; stateClass = "measurement"; icon = "mdi:harddisk"; }
+            # GPU
+            { objectId = "dynas_gpu_power"; promql = "gpu_power_w"; name = "GPU power"; unit = "W"; deviceClass = "power"; stateClass = "measurement"; icon = "mdi:gpu"; }
+            { objectId = "dynas_gpu_freq"; promql = "gpu_cur_freq_mhz"; name = "GPU frequency"; unit = "MHz"; stateClass = "measurement"; icon = "mdi:gpu"; }
+            # ZFS ARC
+            { objectId = "dynas_arc_size_gib"; promql = "node_zfs_arc_size / 1073741824"; name = "ARC size"; unit = "GiB"; icon = "mdi:database-search"; }
+            { objectId = "dynas_arc_hit_ratio"; promql = "node_zfs_arc_hits / (node_zfs_arc_hits + node_zfs_arc_misses) * 100"; name = "ARC hit ratio"; unit = "%"; stateClass = "measurement"; icon = "mdi:database-search"; }
+            { objectId = "dynas_arc_ram_hits"; promql = "rate(node_zfs_arc_mfu_hits[5m]) + rate(node_zfs_arc_mru_hits[5m])"; name = "ARC RAM hits/s (MFU+MRU)"; unit = "1/s"; stateClass = "measurement"; icon = "mdi:flash"; }
+            { objectId = "dynas_arc_l2_hits"; promql = "rate(node_zfs_arc_l2_hits[5m])"; name = "ARC L2ARC hits/s"; unit = "1/s"; stateClass = "measurement"; icon = "mdi:flash"; }
+            { objectId = "dynas_l2arc_size_tib"; promql = "node_zfs_arc_l2_size / 1099511627776"; name = "L2ARC used"; unit = "TiB"; icon = "mdi:database-sync"; }
+          ];
+        };
       };
     };
     default = { enable = true; };
@@ -43,103 +122,18 @@ in
         RestartSec = "10s";
         Environment = "PATH=${pkgs.curl}/bin:${pkgs.jq}/bin:${pkgs.mosquitto}/bin:/run/wrappers/bin";
       };
-      script = ''
-        PROM_URL="${cfg.prometheusUrl}"
-        MQTT_HOST="${cfg.mqttHost}"
-        MQTT_PORT="${toString cfg.mqttPort}"
-        INTERVAL=${cfg.intervalSeconds}
-
-        pub() { # topic value [retained]
-          mosquitto_pub -h "$MQTT_HOST" -p "$MQTT_PORT" -t "$1" -m "$2" \${3:-}
-        }
-
-        discover() { # oid name unit device_class state_class icon
-          payload=$(jq -cn \
-            --arg oid "$1" --arg name "$2" --arg unit "$3" --arg dc "$4" --arg sc "$5" --arg icon "$6" \
-            '{name: $name, unique_id: ("dynas-mon-" + $oid), object_id: $oid,
-              state_topic: ("dynas/mon/" + $oid),
-              icon: $icon,
-              device: {identifiers: ["dynas-mon"], name: "dynas"}}
-              + (if $unit != "" then {unit_of_measurement: $unit} else {} end)
-              + (if $dc   != "" then {device_class: $dc} else {} end)
-              + (if $sc   != "" then {state_class: $sc} else {} end)')
-          pub "homeassistant/sensor/$1/config" "$payload" -r
-        }
-
-        emit() { # oid promql
-          val=$(curl -sG --max-time 10 "$PROM_URL/api/v1/query" \
-            --data-urlencode "query=$2" \
-            | jq -r '.data.result[0].value[1] // empty' 2>/dev/null) || val=""
-          [ -n "$val" ] && pub "dynas/mon/$1" "$val" -r
-          return 0
-        }
-
-        # object_id | promql | name | unit | device_class | state_class | icon
-        METRICS='
-        dynas_cpu_load1|node_load1|CPU load (1m)|||measurement|mdi:cpu-64-bit
-        dynas_cpu_usage|100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))|CPU usage|%||measurement|mdi:cpu-64-bit
-        dynas_ram_percent|100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)|RAM used|%||measurement|mdi:memory
-        dynas_ram_free_gib|node_memory_MemAvailable_bytes / 1073741824|RAM free (GiB)|GiB|||mdi:memory
-        dynas_root_free_gib|node_filesystem_avail_bytes{mountpoint="/"} / 1073741824|Root free (GiB)|GiB|||mdi:harddisk
-        dynas_root_used_percent|100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})|Root used|%||measurement|mdi:harddisk
-        dynas_zeno_free_tib|zfs_pool_free_bytes{pool="Zeno"} / 1099511627776|Zeno free (TiB)|TiB|||mdi:database
-        dynas_zeno_used_percent|100 * (1 - zfs_pool_free_bytes{pool="Zeno"} / zfs_pool_size_bytes{pool="Zeno"})|Zeno used|%||measurement|mdi:database
-        dynas_zeno_health|zfs_pool_health{pool="Zeno"}|Zeno health (1 = online)||||mdi:database-check
-        dynas_cpu_temp|max(node_hwmon_temp_celsius{chip="pci0000:00_0000:00:18_3"})|CPU temp|°C|temperature|measurement|mdi:thermometer
-        dynas_gpu_temp|max(node_hwmon_temp_celsius{chip="0000:0f:01_0_0000:10:00_0"})|GPU temp|°C|temperature|measurement|mdi:thermometer
-        dynas_nic_temp|max(node_hwmon_temp_celsius{chip="0000:03:09_0_0000:0d:00_0"})|NIC temp (enp13s0)|°C|temperature|measurement|mdi:thermometer
-        dynas_nvme0_temp|max(node_hwmon_temp_celsius{chip="nvme_nvme0"})|NVMe 0 temp|°C|temperature|measurement|mdi:thermometer
-        dynas_nvme1_temp|max(node_hwmon_temp_celsius{chip="nvme_nvme1"})|NVMe 1 temp|°C|temperature|measurement|mdi:thermometer
-        dynas_nvme2_temp|max(node_hwmon_temp_celsius{chip="nvme_nvme2"})|NVMe 2 temp|°C|temperature|measurement|mdi:thermometer
-        dynas_enp10s0_rx|rate(node_network_receive_bytes_total{device="enp10s0"}[5m]) * 8 / 1000000|enp10s0 in (10GbE)|Mbit/s|data_rate|measurement|mdi:download-network
-        dynas_enp10s0_tx|rate(node_network_transmit_bytes_total{device="enp10s0"}[5m]) * 8 / 1000000|enp10s0 out (10GbE)|Mbit/s|data_rate|measurement|mdi:upload-network
-        dynas_enp13s0_rx|rate(node_network_receive_bytes_total{device="enp13s0"}[5m]) * 8 / 1000000|enp13s0 in|Mbit/s|data_rate|measurement|mdi:download-network
-        dynas_enp13s0_tx|rate(node_network_transmit_bytes_total{device="enp13s0"}[5m]) * 8 / 1000000|enp13s0 out|Mbit/s|data_rate|measurement|mdi:upload-network
-        dynas_disk_read|sum(rate(node_disk_read_bytes_total[5m])) / 1048576|Disk read|MiB/s||measurement|mdi:harddisk
-        dynas_disk_write|sum(rate(node_disk_written_bytes_total[5m])) / 1048576|Disk write|MiB/s||measurement|mdi:harddisk
-        dynas_gpu_power|gpu_power_w|GPU power|W|power|measurement|mdi:gpu
-        dynas_gpu_freq|gpu_cur_freq_mhz|GPU frequency|MHz||measurement|mdi:gpu
-        dynas_arc_size_gib|node_zfs_arc_size / 1073741824|ARC size|GiB|||mdi:database-search
-        dynas_arc_hit_ratio|node_zfs_arc_hits / (node_zfs_arc_hits + node_zfs_arc_misses) * 100|ARC hit ratio|%||measurement|mdi:database-search
-        dynas_arc_ram_hits|rate(node_zfs_arc_mfu_hits[5m]) + rate(node_zfs_arc_mru_hits[5m])|ARC RAM hits/s (MFU+MRU)|1/s||measurement|mdi:flash
-        dynas_arc_l2_hits|rate(node_zfs_arc_l2_hits[5m])|ARC L2ARC hits/s|1/s||measurement|mdi:flash
-        dynas_l2arc_size_tib|node_zfs_arc_l2_size / 1099511627776|L2ARC used|TiB|||mdi:database-sync
-        '
-
-        # Publish MQTT auto-discovery once at startup (retained, idempotent).
-        while IFS='|' read -r oid promql name unit dc sc icon; do
-          oid="\${oid## }" # strip leading spaces (nix indented string)
-          case "$oid" in '' | '#'*) continue ;; esac
-          discover "$oid" "$name" "$unit" "$dc" "$sc" "$icon"
-        done <<< "$METRICS"
-
-        while true; do
-          while IFS='|' read -r oid promql name unit dc sc icon; do
-            oid="\${oid## }"
-            case "$oid" in '' | '#'*) continue ;; esac
-            emit "$oid" "$promql"
-          done <<< "$METRICS"
-
-          # S.M.A.R.T. drive temperatures: one sensor per monitored disk
-          # (node_exporter smartmon collector; published dynamically so new
-          # drives appear without a flake change).
-          curl -sG --max-time 10 "$PROM_URL/api/v1/query" --data-urlencode 'query=smartmon_temp_celsius' \
-            | jq -r '.data.result[]? | [.metric.device, .metric.model, .value[1]] | @tsv' 2>/dev/null \
-            | while IFS=$'\t' read -r dev model val; do
-                [ -n "$dev" ] || continue
-                payload=$(jq -cn --arg oid "dynas_drive_\${dev}_temp" --arg name "Drive \${model} temp" \
-                  '{name: $name, unique_id: ("dynas-mon-" + $oid), object_id: $oid,
-                    state_topic: ("dynas/mon/" + $oid),
-                    unit_of_measurement: "°C", device_class: "temperature",
-                    state_class: "measurement", icon: "mdi:thermometer",
-                    device: {identifiers: ["dynas-mon"], name: "dynas"}}')
-                pub "homeassistant/sensor/dynas_drive_\${dev}_temp/config" "$payload" -r
-                pub "dynas/mon/dynas_drive_\${dev}_temp" "$val" -r
-              done
-
-          sleep "$INTERVAL"
-        done
-      '';
+      script = builtins.readFile (pkgs.replaceVars ./ha-mqtt-bridge.sh {
+        prometheusUrl = cfg.prometheusUrl;
+        mqttHost = cfg.mqttHost;
+        mqttPort = toString cfg.mqttPort;
+        intervalSeconds = toString cfg.intervalSeconds;
+        # One line per metric: objectId|promql|name|unit|device_class|state_class|icon
+        metricsFile = pkgs.writeText "ha-mqtt-bridge-metrics.txt"
+          (builtins.concatStringsSep "\n" (
+            map (m: "${m.objectId}|${m.promql}|${m.name}|${m.unit}|${m.deviceClass}|${m.stateClass}|${m.icon}")
+                cfg.metrics
+          ));
+      });
     };
   };
 }
