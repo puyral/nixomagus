@@ -17,7 +17,7 @@ jobs:
     needs: check
     strategy:
       matrix:
-        hostname: [dynas, amdra, ovh-pl, nixomagus, i7, mydos, sandbox]
+        hostname: [dynas, amdra, ovh-fr, nixomagus, i7, mydos, sandbox]
     uses: ./.github/workflows/build-nixos.yml
     secrets: inherit
     with:
