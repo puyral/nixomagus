@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.extra.homeassistant;
   name = "homeassistant";
@@ -37,6 +42,29 @@ in
 
     services.matter-server = {
       enable = true;
+      # Workaround for nixpkgs 26.11 python-cryptography rejecting malformed CSA DCL PAA certs
+      # (extra NULL in TbsCertificate::signature_alg) with ValueError instead of warning.
+      package = pkgs.python-matter-server.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          (pkgs.writeText "skip-invalid-paa-certs.patch" ''
+            --- a/matter_server/server/helpers/paa_certificates.py
+            +++ b/matter_server/server/helpers/paa_certificates.py
+            @@ -71,7 +71,11 @@ async def write_paa_root_cert(
+                         # via Slack.
+                         warnings.simplefilter("ignore", CryptographyDeprecationWarning)
+
+            -        cert = x509.load_pem_x509_certificate(pem_certificate.encode())
+            +        try:
+            +            cert = x509.load_pem_x509_certificate(pem_certificate.encode())
+            +        except ValueError as err:
+            +            LOGGER.warning("Skipping invalid PAA certificate '%s': %s", subject, err)
+            +            return False
+
+                 ski: x509.SubjectKeyIdentifier = cert.extensions.get_extension_for_class(
+                     x509.SubjectKeyIdentifier
+          '')
+        ];
+      });
       extraArgs = {
         "primary-interface" = "enp10s0";
       };
