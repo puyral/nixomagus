@@ -8,7 +8,7 @@ user's local session keeps running.
 Compared to `remote-studio` (sunshine/moonlight): no seat takeover, no GDM
 juggling, input goes through mutter's remote desktop API instead of uinput.
 The price is RDP instead of Moonlight, and a GNOME session instead of mango.
-The two modules are mutually exclusive (remote-studio stops GDM).
+Both can be enabled on the same host.
 
 ## How it works
 

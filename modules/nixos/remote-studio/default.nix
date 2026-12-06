@@ -11,39 +11,43 @@ let
   mango = lib.getExe config.programs.mango.package;
   remoteConfig = "${userCfg.home}/.config/mango/remote-config.conf";
   vt = toString cfg.vt;
-  displayManager = "display-manager.service";
   chvt = lib.getExe' pkgs.kbd "chvt";
+  fgconsole = lib.getExe' pkgs.kbd "fgconsole";
+  systemctl = "${config.systemd.package}/bin/systemctl";
+  prevVtFile = "/run/remote-studio/prev-vt";
 
-  # Handed back to the greeter when the session ends (mango exit keybind or
-  # `systemctl stop remote-studio`). A moonlight disconnect does NOT stop the
-  # session — leaving is explicit.
-  stopPost = pkgs.writeShellScript "remote-studio-stop" ''
-    ${chvt} 1
-    # don't fight shutdown/reboot jobs
-    if [ ! -d /run/systemd/shutdown ]; then
-      exec ${config.systemd.package}/bin/systemctl --no-block start ${displayManager}
-    fi
+  # Remember which VT was in front (GDM's greeter, or a locked local session)
+  # so the session can hand the seat back to it.
+  startPre = pkgs.writeShellScript "remote-studio-start-pre" ''
+    ${fgconsole} > ${prevVtFile} || echo 1 > ${prevVtFile}
   '';
 
-  # `remote-studio` — client-side entry point (run over SSH).
-  # sudo's password prompt *is* the PAM gate: nobody starts a session on the
-  # seat without re-authenticating, even if SSH access was key-based.
+  # Runs when the session ends (mango exit keybind or `remote-studio stop`).
+  # A moonlight disconnect does NOT stop the session — leaving is explicit.
+  stopPost = pkgs.writeShellScript "remote-studio-stop" ''
+    prev=$(cat ${prevVtFile} 2>/dev/null || echo 1)
+    [ "$prev" = "${vt}" ] && prev=1
+    ${chvt} "$prev"
+    # sunshine is a user service; the user manager may outlive this session
+    # (e.g. a locked local GNOME session of the same user)
+    ${systemctl} --user --machine=${cfg.user}@ stop sunshine.service || true
+  '';
+
+  # `remote-studio` — entry point, run over SSH (see client/ for the mac side).
+  # Starting/stopping the unit is allowed for ${cfg.user} by a polkit rule;
+  # anyone else gets polkit's password prompt.
   remote-studio = pkgs.writeShellScriptBin "remote-studio" ''
     set -eu
 
     cmd="''${1:-start}"
 
-    sctl() {
-      if [ "$(id -u)" -eq 0 ]; then
-        systemctl "$@"
-      else
-        sudo systemctl "$@"
-      fi
-    }
-
     case "$cmd" in
-      start) sctl start remote-studio.service ;;
-      stop) sctl stop remote-studio.service ;;
+      start) systemctl start remote-studio.service ;;
+      stop)
+        systemctl stop remote-studio.service
+        echo "remote studio session stopped; the seat is back to the previous VT"
+        exit 0
+        ;;
       status)
         systemctl status remote-studio.service --no-pager
         exit 0
@@ -54,11 +58,6 @@ let
         ;;
     esac
 
-    if [ "$cmd" = "stop" ]; then
-      echo "remote studio session stopping; the greeter will come back on tty1"
-      exit 0
-    fi
-
     # Wait for sunshine (a user service started by the remote session's
     # autostart) to come up before telling the user to connect.
     if [ "''${USER:-}" = "${cfg.user}" ]; then
@@ -66,7 +65,6 @@ let
       while [ $i -lt 60 ]; do
         if systemctl --user is-active --quiet sunshine.service; then
           echo "remote studio is up — connect with Moonlight"
-          echo "(one-time pairing via sunshine's web UI on https://<this host>:47990)"
           exit 0
         fi
         i=$((i + 1))
@@ -78,6 +76,15 @@ let
     fi
   '';
 
+  # Sunshine prep-cmd: size the streamed output like the moonlight client.
+  # SUNSHINE_CLIENT_* are set by sunshine for prep commands. Non-fatal: a
+  # failing prep-cmd would abort the stream.
+  matchClient = pkgs.writeShellScript "remote-studio-match-client" ''
+    ${lib.getExe pkgs.wlr-randr} --output HEADLESS-1 \
+      --custom-mode "''${SUNSHINE_CLIENT_WIDTH}x''${SUNSHINE_CLIENT_HEIGHT}@''${SUNSHINE_CLIENT_FPS}Hz" \
+      || echo "remote-studio: could not resize HEADLESS-1, keeping its mode" >&2
+  '';
+
 in
 {
   imports = [ ./options.nix ];
@@ -87,10 +94,6 @@ in
       {
         assertion = config.programs.mango.enable;
         message = "remote-studio: programs.mango must be enabled — the streamed session is mango.";
-      }
-      {
-        assertion = config.services.displayManager.gdm.enable;
-        message = "remote-studio: expects GDM (the conflict/restart logic targets display-manager.service).";
       }
       {
         assertion = config.services.pipewire.enable;
@@ -116,8 +119,35 @@ in
         # output, which has no DRM connector, so KMS capture cannot see it.
         capture = "wlr";
         output_name = "HEADLESS-1";
+        # fail loudly rather than silently falling back to software encoding
+        encoder = "vaapi";
       };
+      applications.apps = [
+        {
+          name = "Desktop";
+          prep-cmd = [
+            {
+              do = "${matchClient}";
+              undo = "";
+            }
+          ];
+          auto-detach = "true";
+        }
+      ];
     };
+
+    # Let ${cfg.user} start/stop the session without a password (over SSH:
+    # the SSH key is the gate). The session has no lock screen and also takes
+    # the physical keyboard/mouse while it is in front.
+    security.polkit.extraConfig = lib.mkIf cfg.passwordless ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            action.lookup("unit") == "remote-studio.service" &&
+            ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0 &&
+            subject.user == "${cfg.user}")
+          return polkit.Result.YES;
+      });
+    '';
 
     systemd.services.remote-studio = {
       description = "Remote studio: streamed mango session (sunshine/moonlight)";
@@ -127,12 +157,10 @@ in
         "network-online.target"
         "systemd-user-sessions.service"
       ];
-      # seat0 can only host one graphical session. Stopping the display
-      # manager frees the seat; our mango session then takes it over as a
-      # proper logind session (DRM master + input devices), which is what
-      # makes sunshine's uinput injection work — the core of the old
-      # moonshine-in-GDM input breakage.
-      conflicts = [ displayManager ];
+      # GDM is left running: like fast user switching, the session takes the
+      # seat by becoming the active VT (DRM master + input devices go to the
+      # active session, which is what makes sunshine's uinput input work), and
+      # hands it back by switching to the previous VT when it ends.
       wantedBy = [ ];
 
       environment = {
@@ -167,6 +195,8 @@ in
         StandardOutput = "journal";
         StandardError = "journal";
         WorkingDirectory = userCfg.home;
+        RuntimeDirectory = "remote-studio";
+        ExecStartPre = "+${startPre}";
         ExecStart = "${mango} -c ${remoteConfig}";
         # logind grants DRM master and input devices only to the *active*
         # session, so switch to our VT as soon as the unit is up.

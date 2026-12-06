@@ -22,9 +22,10 @@ worked. That failure is structural, not a bug:
   greeter, therefore never sees the injected input.
 
 So the only reliable way to make sunshine input work is for **our compositor
-to own the seat**. That is what this module does: it stops GDM, starts mango
-as a real logind session on seat0, and gives the remote session a headless
-output to live on. wayvnc could get away with not owning the seat because it
+to be the active session on the seat**. That is what this module does: it
+starts mango as a real logind session on seat0 on its own VT and switches to
+it — exactly like fast user switching, GDM keeps running in the background —
+and gives the remote session a headless output to live on. wayvnc could get away with not owning the seat because it
 injects input via Wayland virtual-keyboard/pointer protocols — sunshine cannot.
 
 ## Architecture
@@ -41,29 +42,34 @@ Two halves, both gated by `extra.remoteStudio.enable`:
 
 Session lifecycle:
 
-1. User SSHes into the machine and runs `remote-studio` (= start). The sudo
-   password prompt is the PAM gate.
-2. `remote-studio.service` (`Conflicts=display-manager.service`) stops GDM,
-   then starts `mango -c ~/.config/mango/remote-config.conf` as
-   `${user}` with `PAMName=login` on `/dev/tty7` → a proper logind session on
-   seat0. `ExecStartPost` runs `chvt 7` so the session becomes *active*
-   (logind only grants DRM master + input devices to the active session).
+1. The client runs `remote-studio start` over SSH (the mac does it via
+   `client/amdra-studio`). A polkit rule lets `${user}` start/stop the unit
+   without a password (`passwordless`), so the SSH key is the gate.
+2. `remote-studio.service` records the VT currently in front (GDM's greeter,
+   or a locked local session), then starts
+   `mango -c ~/.config/mango/remote-config.conf` as `${user}` with
+   `PAMName=login` on `/dev/tty7` → a proper logind session on seat0.
+   `ExecStartPost` runs `chvt 7` so the session becomes *active* (logind only
+   grants DRM master + input devices to the active session). GDM and any
+   local session stay alive, just inactive.
 3. Mango's built-in secondary headless backend provides `HEADLESS-1`
    (unconditional in mango's source: `src/mango.c`, `wlr_headless_backend_create`).
    The remote config gives it a `monitorrule` (resolution/scale/position 0,0).
 4. `remote-session.sh` (via `exec-once`, inside the session) turns every
-   non-`HEADLESS` output off with `wlr-randr` (physical monitors go dark) and
-   starts `pipewire`, `wireplumber` and `sunshine` as user services.
+   non-`HEADLESS` output off with `wlr-randr` (physical monitors go dark),
+   exports `WAYLAND_DISPLAY` to the user manager and starts `pipewire`,
+   `wireplumber` and `sunshine` as user services.
 5. Mango runs with the user's normal config (sourced), so waybar, wallpaper,
    keybinds etc. are identical to a local session.
-6. Moonlight connects to sunshine (`capture = wlr`, i.e. wlr-screencopy of
-   `HEADLESS-1`). Input arrives via uinput → kernel → libinput → mango.
-7. Ending the session is **explicit**: exit mango (`mmsg`-bound exit keybind,
-   `systemctl --user stop ...`? no — `sudo systemctl stop remote-studio`) or
-   `remote-studio stop`. `ExecStopPost` runs `chvt 1` and restarts
-   `display-manager.service`, so the greeter comes back on tty1.
-   A moonlight disconnect does NOT end the session — it is a desktop, not a
-   game stream; decide when to leave.
+6. Moonlight starts the `Desktop` app; its prep command resizes `HEADLESS-1`
+   to the client's resolution/fps (`SUNSHINE_CLIENT_*`). Sunshine captures it
+   with `capture = wlr` (wlr-screencopy) and encodes with VAAPI (`encoder =
+   vaapi`: no silent software fallback). Input arrives via uinput → kernel →
+   libinput → mango.
+7. Ending the session is **explicit**: `remote-studio stop` (the mac script
+   does it when Moonlight exits) or exiting mango. `ExecStopPost` switches
+   back to the recorded VT and stops sunshine. A bare moonlight disconnect
+   does NOT end the session.
 
 Note on why physical outputs are disabled at runtime instead of via
 `monitorrule=...,disable:1`: mango applies the **first** matching rule
@@ -74,16 +80,24 @@ name-agnostic and also covers monitors plugged in later.
 
 ## One-time setup
 
-Pair Moonlight once while on a trusted network:
+1. On the host, set sunshine's web UI credentials (as `${user}`):
+   ```sh
+   sunshine --creds <user> <password>
+   ```
+2. Start a session once (`remote-studio start`), open
+   `https://<host>:47990` and log in.
+3. In Moonlight on the mac, add the host (tailscale name) and pair: Moonlight
+   shows a PIN, enter it in the web UI's *PIN* page.
+4. In Moonlight's settings: video codec HEVC (AV1 decode needs M3+), and
+   pick resolution/fps/bitrate — `HEADLESS-1` follows them.
+5. Copy `client/amdra-studio` to the mac's `PATH`, check `ssh amdra` works
+   with a key.
 
-```sh
-sunshine --creds <user> <password>   # web UI credentials, stored in sunshine_state.json
-# then pair Moonlight using sunshine's web UI: https://<host>:47990
-# (PIN confirmation happens in the web UI)
-```
+Then `amdra-studio` does start → stream → stop.
 
-Note: because `services.sunshine.settings` is set (capture/output_name), the
-web UI's *settings* page is read-only; credentials and app list still work.
+Note: because `services.sunshine.settings`/`applications` are set, the web
+UI's settings and apps pages are read-only; credentials and pairing still
+work.
 
 ## Debugging (for an agent on amdra)
 
@@ -96,31 +110,38 @@ web UI's *settings* page is read-only; credentials and app list still work.
   e.g. via ssh into the session or `machinectl`; or use
   `MANGO_INSTANCE_SIGNATURE` + `mmsg get all-monitors`).
 - DRM master errors in mango ("failed to become DRM master" etc.) mean the
-  session is not active on the seat → check `chvt`, check GDM actually
-  stopped (`systemctl status display-manager`).
+  session is not active on the seat → check `chvt` / `fgconsole`.
 - If input from moonlight does nothing: check the uinput device exists
   (`ls /dev/uinput`, `uinput` module loaded — `hardware.uinput.enable` comes
   from the sunshine module), check group membership
   (`id simon` — should include `input`), and that *our* mango is the active
   session on seat0.
-- If quality is bad: `sunshine` logs the negotiated encoder/codec; verify it
-  picked VAAPI (AMD/VCN) and that the client requested HEVC. Bitrate is set
-  client-side in Moonlight.
+- If quality is bad: `sunshine` logs the negotiated encoder/codec; verify
+  the client requested HEVC. Bitrate is set client-side in Moonlight. If the
+  stream does not start at all, check the log for VAAPI init errors
+  (`encoder = vaapi` is forced).
+- amdra has two AMD GPUs (Ryzen iGPU + RX 9070 XT, `renderD128`/`renderD129`).
+  sunshine's VAAPI uses `renderD128` unless `adapter_name` is set; check
+  which one it is with
+  `nix shell nixpkgs#libva-utils -c vainfo --display drm --device /dev/dri/renderD128`.
 - If audio is missing: `systemctl --user status pipewire wireplumber` inside
   the session.
 
 ## Known trade-offs
 
-- While a remote session runs, **GDM is stopped** and anything that was on the
-  console (a locked GNOME session with unsaved work) is killed. Accepted:
-  this machine is in a private flat and idles at the greeter.
-- Physical input (keyboard/mouse at the machine) also drives the remote
-  session — it is the active session on seat0. Same reasoning as above.
+- While a remote session runs it is the active session on the seat: the
+  physical keyboard/mouse also drive it, and it has no lock screen. Accepted:
+  this machine is in a private flat.
+- Physical monitors are switched off by the session itself (not by GDM's
+  blanking) and come back with the greeter / previous session on stop.
+- sunshine and the session share the user's systemd manager with any local
+  session of the same user; `WAYLAND_DISPLAY` there points at the remote
+  session while it runs.
 - Sunshine's KMS capture cannot see `HEADLESS-1` (no DRM connector), hence
-  `capture = wlr` (wlr-screencopy). On a headless output that is fine; if
-  quality/latency ever needs revisiting, this is the knob.
-- The session resolution/scale is fixed per rebuild
-  (`extra.remoteStudio.monitor.*` on the home-manager side).
+  `capture = wlr` (wlr-screencopy). If latency ever needs revisiting, a
+  forced-on connector with a custom EDID (`drm.edid_firmware=` +
+  `video=<conn>:e`) would allow KMS capture instead.
+- Color: the stream is 4:2:0 (AMD VCN has no 4:4:4 encode).
 
 ## Options
 
@@ -130,6 +151,7 @@ NixOS side (`extra.remoteStudio`):
 | --- | --- | --- |
 | `enable` | `false` | enable the whole feature |
 | `user` | `"simon"` | user owning the session |
+| `passwordless` | `true` | polkit: `user` may start/stop the unit without a password |
 | `vt` | `7` | VT taken over by the session (GDM: tty1, autovt gettys: tty2-6) |
 
 home-manager side (`extra.remoteStudio`, in `users/simon/amdra`):

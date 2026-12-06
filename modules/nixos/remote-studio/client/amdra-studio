@@ -1,0 +1,17 @@
+#!/bin/sh
+# Mac side of remote-studio: start the session on the host, stream it with
+# Moonlight, and stop it again when Moonlight exits.
+#
+#   amdra-studio [host]          (default host: amdra)
+#
+# Needs: key-based `ssh <host>` as the remote-studio user, and Moonlight
+# already paired with the host's sunshine (see the module README).
+set -eu
+
+host="${1:-amdra}"
+moonlight="${MOONLIGHT:-/Applications/Moonlight.app/Contents/MacOS/Moonlight}"
+
+ssh "$host" remote-studio start
+trap 'ssh "$host" remote-studio stop' EXIT INT TERM
+
+"$moonlight" stream "$host" Desktop

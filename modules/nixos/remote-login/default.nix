@@ -25,10 +25,6 @@ in
         assertion = config.services.desktopManager.gnome.enable;
         message = "remote-login: the remote session is a headless GNOME session; GNOME must be enabled.";
       }
-      {
-        assertion = !(config.extra.remoteStudio.enable or false);
-        message = "remote-login: remote-studio stops GDM, which would kill remote login sessions; enable only one.";
-      }
     ];
 
     services.gnome.gnome-remote-desktop.enable = true;

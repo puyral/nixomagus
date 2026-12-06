@@ -29,6 +29,11 @@ let
       ${wlr-randr} --output "$out" --off
     done
 
+    # sunshine (a user service) captures this compositor: make sure the user
+    # manager has this session's WAYLAND_DISPLAY, whatever order exec-once
+    # runs the main config's systemd integration in
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+
     # Audio + stream host (both are user services; sunshine is declared by
     # services.sunshine on the NixOS side and only started here, on demand,
     # so it never spawns inside local GNOME sessions)

@@ -24,7 +24,10 @@
     incus.enable = true;
     acme.enable = true;
 
+    # quick access: RDP into a headless GNOME session
     remoteLogin.enable = true;
+    # darktable: moonlight into a mango session that takes over the seat
+    remoteStudio.enable = true;
   };
   services.ollama.package = pkgs-unstable.ollama-rocm;
   networking.nginx.enable = true;
