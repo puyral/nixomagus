@@ -5,6 +5,11 @@
   pkgs,
   ...
 }:
+let
+  # Read the receiving end straight out of dynas's configuration so that the
+  # two ends of the vaultwarden backup push cannot drift apart.
+  vaultwardenBackupReceiver = self.nixosConfigurations.dynas.config.extra.bitwarden.backup.receive;
+in
 {
   imports = [ ./lean-documentation.nix ];
 
@@ -59,7 +64,8 @@
         frequency = "hourly";
         push = {
           enable = true;
-          host = "vaultwarden-backup@${config.ips.dynas}";
+          host = "${vaultwardenBackupReceiver.user}@${config.ips.dynas}";
+          destination = vaultwardenBackupReceiver.dir;
         };
       };
     };
@@ -72,11 +78,5 @@
         local = "${config.extra.mount-containers.localPath}/mail-server/mails";
       };
     };
-  };
-
-  # The vaultwarden backup push connects to dynas over the tailnet; pin its
-  # host key (the push uses strict host key checking).
-  programs.ssh.knownHosts."${config.ips.dynas}" = {
-    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICTr3wZHAk4NWdmYGVXsu+9ywZXAW867EtdbH4NOl1Id";
   };
 }
