@@ -54,9 +54,23 @@ in
             };
             environmentFile = "/secrets.env";
           };
+          users.users.ntfy-sh = {
+            isSystemUser = true;
+            group = "ntfy-sh";
+          };
+          users.groups.ntfy-sh = { };
+
+          systemd.tmpfiles.rules = [
+            "Z ${dataDir} - ntfy-sh ntfy-sh -"
+          ];
+
           systemd.services.ntfy-sh = {
             # serviceConfig.ReadWritePaths = dataDir;
-            serviceConfig.DynamicUser = lib.mkForce false;
+            serviceConfig = {
+              DynamicUser = lib.mkForce false;
+              User = "ntfy-sh";
+              Group = "ntfy-sh";
+            };
           };
         };
     };
