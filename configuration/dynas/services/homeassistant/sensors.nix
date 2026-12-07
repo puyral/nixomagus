@@ -40,30 +40,24 @@ rec {
     ram_used = percent "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)" // {
       name = "RAM used";
     };
-    ram_free = {
+    ram_free = gauge "GiB" "node_memory_MemAvailable_bytes / ${GiB}" // {
       name = "RAM free";
-      expr = "node_memory_MemAvailable_bytes / ${GiB}";
-      unit_of_measurement = "GiB";
     };
     root_used =
       percent ''100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})''
       // {
         name = "Root used";
       };
-    root_free = {
+    root_free = gauge "GiB" ''node_filesystem_avail_bytes{mountpoint="/"} / ${GiB}'' // {
       name = "Root free";
-      expr = ''node_filesystem_avail_bytes{mountpoint="/"} / ${GiB}'';
-      unit_of_measurement = "GiB";
     };
     zeno_used =
       percent ''100 * (1 - zfs_pool_free_bytes{pool="Zeno"} / zfs_pool_size_bytes{pool="Zeno"})''
       // {
         name = "Zeno used";
       };
-    zeno_free = {
+    zeno_free = gauge "TiB" ''zfs_pool_free_bytes{pool="Zeno"} / ${TiB}'' // {
       name = "Zeno free";
-      expr = ''zfs_pool_free_bytes{pool="Zeno"} / ${TiB}'';
-      unit_of_measurement = "TiB";
     };
     # zfs_exporter code: 0 online, 1 degraded, 2 faulted, 3 offline,
     # 4 unavail, 5 removed, 6 suspended (see the "Zeno health" template)
@@ -83,15 +77,18 @@ rec {
   };
 
   arc = {
-    arc_size = {
+    arc_size = gauge "GiB" "node_zfs_arc_size / ${GiB}" // {
       name = "ARC size";
-      expr = "node_zfs_arc_size / ${GiB}";
-      unit_of_measurement = "GiB";
     };
     arc_hit_ratio =
       percent "100 * rate(node_zfs_arc_hits[5m]) / (rate(node_zfs_arc_hits[5m]) + rate(node_zfs_arc_misses[5m]))"
       // {
         name = "ARC hit ratio";
+      };
+    arc_miss_ratio =
+      percent "100 * rate(node_zfs_arc_misses[5m]) / (rate(node_zfs_arc_hits[5m]) + rate(node_zfs_arc_misses[5m]))"
+      // {
+        name = "ARC miss ratio";
       };
     # L2ARC lookups only happen on ARC misses: use a longer window so that
     # it is never 0/0
@@ -100,16 +97,19 @@ rec {
       // {
         name = "L2ARC hit ratio";
       };
+    l2arc_miss_ratio =
+      percent "100 * rate(node_zfs_arc_l2_misses[1h]) / (rate(node_zfs_arc_l2_hits[1h]) + rate(node_zfs_arc_l2_misses[1h]))"
+      // {
+        name = "L2ARC miss ratio";
+      };
     arc_ram_hits = gauge "1/s" "rate(node_zfs_arc_mfu_hits[5m]) + rate(node_zfs_arc_mru_hits[5m])" // {
       name = "ARC RAM hits";
     };
     arc_l2_hits = gauge "1/s" "rate(node_zfs_arc_l2_hits[5m])" // {
       name = "ARC L2 hits";
     };
-    l2arc_used = {
+    l2arc_used = gauge "GiB" "node_zfs_arc_l2_size / ${GiB}" // {
       name = "L2ARC used";
-      expr = "node_zfs_arc_l2_size / ${GiB}";
-      unit_of_measurement = "GiB";
     };
   };
 
@@ -160,15 +160,38 @@ rec {
   # S.M.A.R.T. temperatures (smartctl exporter) of the disks watched by
   # smartd, labelled with their /dev/disk/by-id name. Spun-down disks are
   # not woken up: they keep their last reading.
-  driveTemps = lib.mapAttrs' (disk: name: {
-    # keyed by the disk id: renaming a disk keeps the same HA entity
-    name = "drive_${lib.replaceStrings [ "-" "." ] [ "_" "_" ] disk}_temp";
-    value =
-      temperature ''smartctl_device_temperature{device="${disk}",temperature_type="current"}''
-      // {
-        name = "${name} temp";
+  # HA keeps the original entity_id in its registry when a sensor with an
+  # existing unique_id is renamed; map renamed drives to their existing
+  # entity_id so the dashboard still finds them without losing history.
+  driveTemps =
+    let
+      legacyEntities = {
+        "nvme-SAMSUNG_MZVLB256HAHQ-00000_S444NB0K507384" = "sensor.dynas_boot_nvme_temp";
+        "wwn-0x500a0751e608b583" = "sensor.dynas_incus_ssd_temp";
+        "nvme-eui.0025385991b0d6e9" = "sensor.dynas_l2arc_nvme_temp";
+        "wwn-0x5000c500e95106dc" = "sensor.dynas_seagate_4tb_06dc_old_spare_temp";
       };
-  }) config.extra.smartd.disks;
+    in
+    lib.mapAttrs' (
+      _:
+      {
+        id,
+        friendlyName,
+        ...
+      }:
+      {
+        # keyed by the disk id: renaming a disk keeps the same HA entity
+        name = "drive_${lib.replaceStrings [ "-" "." ] [ "_" "_" ] id}_temp";
+        value =
+          temperature ''smartctl_device_temperature{device="${id}",temperature_type="current"}''
+          // {
+            name = "${friendlyName} temp";
+          }
+          // lib.optionalAttrs (legacyEntities ? ${id}) {
+            entity = legacyEntities.${id};
+          };
+      }
+    ) (lib.filterAttrs (_: { registerToSMART, ... }: registerToSMART) config.disks);
 
   network = lib.concatMapAttrs (
     dev: _:

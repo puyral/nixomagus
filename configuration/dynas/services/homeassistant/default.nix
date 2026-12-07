@@ -15,7 +15,7 @@ let
       lib.filter (x: lib.isString x && x != "") (builtins.split "[^a-z0-9]+" (lib.toLower s))
     );
   name = id: "Dynas ${sensors.all.${id}.name}";
-  entity = id: "sensor.${slug (name id)}";
+  entity = id: sensors.all.${id}.entity or "sensor.${slug (name id)}";
 
   zenoHealthName = "Dynas Zeno health";
   # zigbee2mqtt plug the server is powered through
@@ -43,7 +43,7 @@ in
           scan_interval = 30;
           queries = lib.mapAttrsToList (
             id: query:
-            query
+            (removeAttrs query [ "entity" ])
             // {
               # at most two decimals
               expr = "round(${query.expr}, 0.01)";

@@ -35,13 +35,29 @@ let
   # One plot per unit: entities with different units end up stacked in the
   # same card.
   graph = title: ids: {
-    type = "history-graph";
+    type = "statistics-graph";
     inherit title;
-    hours_to_show = 24;
+    days_to_show = 1;
+    period = "5minute";
+    stat_types = [ "mean" "min" "max" ];
+    chart_type = "line"; # "line" or "bar"
     entities = map (id: {
       entity = entity id;
       inherit (all.${id}) name;
     }) ids;
+  };
+  logGraph = title: ids: {
+    type = "statistics-graph";
+    inherit title;
+    days_to_show = 1;
+    period = "5minute";
+    stat_types = [ "mean" "min" "max" ];
+    chart_type = "line"; # "line" or "bar"
+    entities = map (id: {
+      entity = entity id;
+      inherit (all.${id}) name;
+    }) ids;
+    logarithmic_scale = true;
   };
 
   nics = lib.attrNames sensors.linkSpeeds;
@@ -125,11 +141,13 @@ in
         "arc_size"
         "l2arc_used"
       ])
-      (graph "ARC hits" [
+      (logGraph "ARC miss ratio" [
+        "arc_miss_ratio"
+        "l2arc_miss_ratio"
+      ])
+      (logGraph "ARC hit rate" [
         "arc_ram_hits"
         "arc_l2_hits"
-        "arc_hit_ratio"
-        "l2arc_hit_ratio"
       ])
 
       (heading "GPU (Arc B580)")
