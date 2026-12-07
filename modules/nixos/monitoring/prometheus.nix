@@ -32,9 +32,9 @@ lib.mkIf enable {
       # with unstable sdX names otherwise). Spun-down disks are not woken
       # (--smartctl.powermode-check defaults to standby).
       smartctl = {
-        enable = true;
+        enable = config.services.smartd.enable;
         port = cfg.port + 3;
-        devices = map (id: "/dev/disk/by-id/${id}") (lib.attrNames config.extra.smartd.disks);
+        devices = map (d: d.device) config.services.smartd.devices;
       };
     };
 
@@ -51,12 +51,16 @@ lib.mkIf enable {
           { targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.zfs.port}" ]; }
         ];
       }
+    ]
+    ++ lib.optionals config.services.prometheus.exporters.smartctl.enable [
       {
         job_name = "smartctl-dynas";
         static_configs = [
           { targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.smartctl.port}" ]; }
         ];
       }
+    ]
+    ++ [
       {
         job_name = "zigbee2mqtt";
         static_configs = [
