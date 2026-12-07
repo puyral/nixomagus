@@ -39,7 +39,11 @@ let
     inherit title;
     days_to_show = 1;
     period = "5minute";
-    stat_types = [ "mean" "min" "max" ];
+    stat_types = [
+      "mean"
+      "min"
+      "max"
+    ];
     chart_type = "line"; # "line" or "bar"
     entities = map (id: {
       entity = entity id;
@@ -51,7 +55,11 @@ let
     inherit title;
     days_to_show = 1;
     period = "5minute";
-    stat_types = [ "mean" "min" "max" ];
+    stat_types = [
+      "mean"
+      "min"
+      "max"
+    ];
     chart_type = "line"; # "line" or "bar"
     entities = map (id: {
       entity = entity id;

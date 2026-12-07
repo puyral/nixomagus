@@ -13,7 +13,7 @@ in
     enable = mkEnableOption "S.M.A.R.T. deamon";
     disks = mkOption {
       type = types.listOf types.path;
-      default = [];
+      default = [ ];
       description = "Disks to monitor: /dev/disk/by-id name -> human-readable name (used in monitoring).";
     };
   };
@@ -25,11 +25,11 @@ in
       monitored = "-a -o on -s (S/../.././02|L/../../1/02) -n standby";
     };
     devices = map (device: { inherit device; }) cfg.disks;
-      # let
-      #   Disk = id: { device = "/dev/disk/by-id/${id}"; };
-      #   Disks = builtins.attrNames cfg.disks;
-      # in
-      # builtins.map Disk Disks ++ [ ];
+    # let
+    #   Disk = id: { device = "/dev/disk/by-id/${id}"; };
+    #   Disks = builtins.attrNames cfg.disks;
+    # in
+    # builtins.map Disk Disks ++ [ ];
 
     notifications = {
       # test = true;
