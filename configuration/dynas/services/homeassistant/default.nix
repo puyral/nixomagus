@@ -21,7 +21,15 @@ let
   # zigbee2mqtt plug the server is powered through
   serverPower = "sensor.server_power";
   # zfs_exporter health codes, in order
-  poolStates = [ "ONLINE" "DEGRADED" "FAULTED" "OFFLINE" "UNAVAIL" "REMOVED" "SUSPENDED" ];
+  poolStates = [
+    "ONLINE"
+    "DEGRADED"
+    "FAULTED"
+    "OFFLINE"
+    "UNAVAIL"
+    "REMOVED"
+    "SUSPENDED"
+  ];
 in
 {
   extra.homeassistant = {
@@ -52,7 +60,9 @@ in
             {
               name = zenoHealthName;
               unique_id = "dynas_zeno_health";
-              state = "{{ [${lib.concatMapStringsSep ", " (s: "'${s}'") poolStates}][states('${entity "zeno_health_code"}') | int] }}";
+              state = "{{ [${
+                lib.concatMapStringsSep ", " (s: "'${s}'") poolStates
+              }][states('${entity "zeno_health_code"}') | int] }}";
               availability = "{{ states('${entity "zeno_health_code"}') | is_number }}";
               icon = "{{ 'mdi:database-check' if this.state == 'ONLINE' else 'mdi:database-alert' }}";
             }
@@ -65,7 +75,12 @@ in
       title = "Dynas monitoring";
       icon = "mdi:monitor-heart";
       views = import ./dashboard.nix {
-        inherit lib sensors entity serverPower;
+        inherit
+          lib
+          sensors
+          entity
+          serverPower
+          ;
         zenoHealth = "sensor.${slug zenoHealthName}";
       };
     };
