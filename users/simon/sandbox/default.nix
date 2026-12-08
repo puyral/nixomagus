@@ -9,12 +9,16 @@
   home = {
     packages =
       (with pkgs; [ python3 ])
-      ++ (with pkgs-unstable; [ nodejs ])
+      ++ (with pkgs-unstable; [ nodejs solidcraft ])
       ++ [
         pkgs-self.pi-subagent-control
         pkgs-self.git-worktree-hook-maker
       ];
     sessionPath = [ "$HOME/.npm-global/bin" ];
+    sessionVariables = {
+      CLAUDE_CODE_ATTRIBUTION_HEADER=0;
+      ANTHROPIC_CUSTOM_HEADERS="User-Agent: claude-cli/2.1.280 (external, cli)";
+    };
 
     file.".pi/agent/bin/find".source = lib.getExe pkgs-self.jailedFind;
     file.".pi/agent/bin/grep".source = lib.getExe pkgs-self.jailedGrep;
@@ -46,7 +50,7 @@
   };
 
   services.pi-ops = {
-    enable = true;
+    enable = false;
     direnv.enable = true;
     piHome = "/home/simon";
     port = 9456;
