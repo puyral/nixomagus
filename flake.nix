@@ -158,13 +158,6 @@
       flake = false;
     };
 
-    solidcraft = {
-      url = "github:tangency-labs/solidcraft/v0.30.1";
-      inputs = {
-        nixpkgs.follows = "nixpkgs-unstable";
-      };
-    };
-
     #######################
     ######## utils ########
     #######################

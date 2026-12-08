@@ -39,7 +39,6 @@ in
       [
         pkgs-self.rnote
         pkgs-self.silverbullet
-        pkgs-self.solidcraft
       ]
 
       ++ (with pkgs-stable; [
@@ -118,6 +117,7 @@ in
       ++ (with pkgs-unstable; [
         # darktable
         blender
+        solidcraft
 
         jellyfin-media-player
       ])

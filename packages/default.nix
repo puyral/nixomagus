@@ -1,6 +1,5 @@
 {
   inputs,
-  self,
   ...
 }:
 {
@@ -53,8 +52,6 @@
         ./bgutil-ytdlp-pot-provider-server
         ./strata
         ./darktableAiAmd
-        # ./jailed-find
-        # ./jailed-grep
       ];
 
       pkgsInputs = inputs // {
@@ -97,7 +94,6 @@
           "pi-subagent-control"
           "git-worktree-hook-maker"
           "scd"
-          "solidcraft"
         ])
         // (with inputs'."audio.cpp".packages; {
           audio-cpp-cpu = cpu;
