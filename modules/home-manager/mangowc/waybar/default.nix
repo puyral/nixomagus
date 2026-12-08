@@ -35,7 +35,7 @@ let
 
   # Full-featured bar shown on the head monitor
   headBar = base // {
-    output = head;
+    output = [ head ] ++ cfg.waybar.extraHeadOutputs;
     modules-center = [ "clock" ];
     modules-right = [
       "mango/language"
@@ -120,6 +120,13 @@ let
 in
 
 {
+  options.extra.mangowc.waybar.extraHeadOutputs = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    example = [ "HEADLESS-1" ];
+    description = "Other outputs that get the full-featured head bar.";
+  };
+
   config = lib.mkIf cfg.enable {
     xdg = {
       enable = true;

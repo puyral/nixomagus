@@ -44,6 +44,10 @@ let
       ${wlr-randr} --output "$out" --off
     done
 
+    # waybar started before the outputs settled: make it re-evaluate which
+    # outputs get a bar (HEADLESS-1 gets the head bar, see below)
+    pkill -USR2 -u "$(id -u)" -x '\.waybar-wrapped|waybar' || true
+
     # sunshine (a user service) captures this compositor: make sure the user
     # manager has this session's WAYLAND_DISPLAY, whatever order exec-once
     # runs the main config's systemd integration in
@@ -109,6 +113,10 @@ in
         message = "remote-studio: extra.mangowc / wayland.windowManager.mango must be enabled — the remote session reuses your mango config.";
       }
     ];
+
+    # the normal waybar config pins bars to the physical monitors, which are
+    # off in the remote session
+    extra.mangowc.waybar.extraHeadOutputs = [ "HEADLESS-1" ];
 
     home.packages = [
       pkgs.wlr-randr
