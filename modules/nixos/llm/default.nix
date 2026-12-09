@@ -74,8 +74,40 @@ in
       openFirewall = true;
     };
 
-    systemd.services.llama-swap.serviceConfig = lib.mkIf llama-swap-cfg.enable {
-      ProcSubset = lib.mkForce "all";
+    users.users.llama-swap = lib.mkIf llama-swap-cfg.enable {
+      isSystemUser = true;
+      group = "llama-swap";
+    };
+
+    users.groups.llama-swap = lib.mkIf llama-swap-cfg.enable { };
+
+    systemd.tmpfiles.rules = lib.mkIf llama-swap-cfg.enable [
+      "d ${cfg.data}/llama-cpp 0755 llama-swap llama-swap -"
+      "d ${cfg.data}/llama-cpp/cache 0755 llama-swap llama-swap -"
+    ];
+
+    systemd.services.llama-swap = lib.mkIf llama-swap-cfg.enable {
+      environment = {
+        XDG_CACHE_HOME = lib.mkForce "${cfg.data}/llama-cpp/cache";
+        LLAMA_CACHE = lib.mkForce "${cfg.data}/llama-cpp/cache/huggingface/hub";
+        # Workaround: Intel oneAPI 2026.x (libsycl.so.9) segfaults in
+        # PersistentDeviceCodeCache::getItemFromDisc -> getSortedImages when
+        # SYCL_CACHE_PERSISTENT=1. Intel compute-runtime (NEO) still caches
+        # compiled IGC binaries under $XDG_CACHE_HOME/neo_compiler_cache.
+        SYCL_CACHE_PERSISTENT = "0";
+      };
+      serviceConfig = {
+        ProcSubset = lib.mkForce "all";
+        DynamicUser = lib.mkForce false;
+        User = "llama-swap";
+        Group = "llama-swap";
+        SupplementaryGroups = [
+          "video"
+          "render"
+        ];
+        CacheDirectory = lib.mkForce "";
+        ReadWritePaths = [ "${cfg.data}/llama-cpp" ];
+      };
     };
   };
 

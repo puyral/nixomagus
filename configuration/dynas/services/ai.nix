@@ -40,7 +40,7 @@ in
       enable = true;
       acceleration = "vulkan";
       data = "${config.params.locations.containers}/llm";
-      defaultLLM = "ministral-3:14b";
+      defaultLLM = "Qwen 4 35B";
       open-webui = {
         data = "/var/lib/open-webui"; # <- todo: migrate
         port = openwebuiPort;
@@ -49,6 +49,7 @@ in
       llama-swap = {
         enable = true;
         llamaCppPackage = pkgs-unstable.llama-cpp-sycl;
+        healthCheckTimeout = 300;
         ttl = 300;
         models = [
           {
@@ -101,6 +102,31 @@ in
               "--parallel 1"
 
               "--mmproj ${modelsDir}/mmproj-Qwen3.8-27B-BF16.gguf"
+            ];
+          }
+          {
+            id = "Qwen 4 35B";
+            model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
+            contextSize = 128 * 1024;
+            # nGpuLayers = "all";
+            extraArgs = [
+              "--cache-type-k q8_0"
+              "--cache-type-v q4_0"
+              "--parallel 1"
+
+              "-ncmoe 40" 
+              "--moe-cache-mib ${toString (4*1024)}"
+              "-ot per_layer_token_embd=CPU"
+              "-fa on" "--jinja"
+
+              "--spec-type draft-mtp" 
+              "--spec-draft-n-max 1" 
+              
+              "--load-mode mmap" 
+              "--lazy-mode on"
+
+              "--ple ${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"
+              "--mmproj ${modelsDir}/Qwen-4-35B-unsloth/mmproj-BF16.gguf"
             ];
           }
         ];
