@@ -79,6 +79,7 @@ let
     music-assistant = ./music-assistant;
     remoteStudio = ./remote-studio;
     remoteLogin = ./remote-login;
+    ro-sysadmin = ./ro-sysadmin;
     disks = ./disks;
 
     pi-ops = inputs.pi-ops.nixosModules.pi-ops;

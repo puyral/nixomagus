@@ -94,31 +94,6 @@ in
 
     smartd = {
       enable = true;
-      # disks = {
-      #   # boot
-      #   "nvme-SAMSUNG_MZVLB256HAHQ-00000_S444NB0K507384" = "Boot NVMe";
-      #   #"ata-INTENSO_SSD_1642403001004929" # dead
-      #   #"ata-INTENSO_SSD_1642403001012229" # dead
-      #   "wwn-0x500a0751e608b583" = "Incus SSD"; # Crucial MX500 250GB (Incus ssd pool)
-
-      #   # other
-      #   "nvme-eui.0025385991b0d6e9" = "L2ARC NVMe";
-      #   # "nvme-eui.5cd2e4e8e6520100" # optane
-
-      #   # Toshiba 3TB
-      #   "wwn-0x5000039fc0c49a69" = "Toshiba 3TB 9a69";
-      #   #"wwn-0x5000039fc0c49d0f" # dead 2026-11-16
-      #   "wwn-0x5000039fc0c4836a" = "Toshiba 3TB 836a";
-      #   "wwn-0x5000039fc0c49909" = "Toshiba 3TB 9909";
-
-      #   # seagate 4TB
-      #   "wwn-0x5000c500e8fb38c1" = "Seagate 4TB 38c1";
-      #   "wwn-0x5000c500e8fb3c9a" = "Seagate 4TB 3c9a";
-      #   "wwn-0x5000c500e8fb44a1" = "Seagate 4TB 44a1";
-      #   "wwn-0x5000c500e8fb8de4" = "Seagate 4TB 8de4";
-      #   "wwn-0x5000c500e95106dc" = "Seagate 4TB 06dc (old spare)";
-      #   "wwn-0x5000c5011515497e" = "Seagate 4TB 497e (spare)"; # 2026-11-27
-      # };
     };
 
     cache.enable = false;
@@ -195,7 +170,13 @@ in
       ];
       subdomain = "git";
     };
-    watchtower.enable = false;
+
+    ro-sysadmin = {
+      enable = true;
+      authorizedKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIABEZaBB4pP5YaYG0IjE/x2rXn9rGWaYRjgHBTUOfrf9 hermes"
+      ];
+    };
   };
   services.ollama.package = pkgs-unstable.ollama-vulkan;
 
