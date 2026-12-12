@@ -173,6 +173,7 @@ in
 
     ro-sysadmin = {
       enable = true;
+      user = "hermes";
       authorizedKeys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIABEZaBB4pP5YaYG0IjE/x2rXn9rGWaYRjgHBTUOfrf9 hermes"
       ];

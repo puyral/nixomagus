@@ -70,7 +70,8 @@ in
               "--delete-target-snapshots"
               "--no-privilege-elevation"
               "--source-bwlimit=10m"
-              "--include-snaps=hourly-"
+              "--include-snaps=^zfs-auto-snap_hourly-"
+              "--include-snaps=^syncoid_"
             ];
 
             # STRATEGY: Inherit Encryption + Never Mount
