@@ -5,70 +5,56 @@
 let
   prometheusPort = config.services.prometheus.port;
 
-  sensors = import ./sensors.nix { inherit config lib; };
+  # shared sensor/dashboard helpers (see modules/nixos/homeassistant/lib.nix)
+  ha = config.extra.homeassistant.lib;
 
-  # HA derives the entity id from the name (slugified) on first sight;
-  # good enough for these ASCII names.
-  slug =
-    s:
-    lib.concatStringsSep "_" (
-      lib.filter (x: lib.isString x && x != "") (builtins.split "[^a-z0-9]+" (lib.toLower s))
-    );
-  name = id: "Dynas ${sensors.all.${id}.name}";
-  entity = id: sensors.all.${id}.entity or "sensor.${slug (name id)}";
+  # monitoring data: sensor families, link speeds and pool states
+  monitoring = import ./sensors.nix { inherit config lib ha; };
 
-  zenoHealthName = "Dynas Zeno health";
+  # HA entity naming: "Dynas <name>" (the entity_id derives from the name;
+  # a sensor may pin a legacy entity, see sensors.nix)
+  name = id: "Dynas ${monitoring.all.${id}.name}";
+
+  # sensors annotated with their entity id, so the dashboard (and anything
+  # else) can reference them as plain data
+  sensors = monitoring // {
+    all = lib.mapAttrs (id: s: s // { entity = s.entity or (ha.entityOf (name id)); }) monitoring.all;
+  };
+
   # zigbee2mqtt plug the server is powered through
-  serverPower = "sensor.server_power";
-  # zfs_exporter health codes, in order
-  poolStates = [
-    "ONLINE"
-    "DEGRADED"
-    "FAULTED"
-    "OFFLINE"
-    "UNAVAIL"
-    "REMOVED"
-    "SUSPENDED"
-  ];
+  serverPower = ha.ref "sensor.server_power" "Server power";
+  # Zeno pool state, mapped from the health code sensor (see templateSensors)
+  zenoHealthName = "Dynas Zeno health";
+  zenoHealth = ha.ref (ha.entityOf zenoHealthName) "Zeno health";
 in
 {
   extra.homeassistant = {
     enable = true;
 
-    settings = {
-      sensor = [
-        {
-          platform = "prometheus_sensor";
-          url = "http://${config.containers.hass.hostAddress}:${toString prometheusPort}";
-          scan_interval = 30;
-          queries = lib.mapAttrsToList (
-            id: query:
-            (removeAttrs query [ "entity" ])
-            // {
-              # at most two decimals
-              expr = "round(${query.expr}, 0.01)";
-              name = name id;
-              unique_id = "dynas_${id}";
-            }
-          ) sensors.all;
-        }
-      ];
+    prometheus = {
+      url = "http://${config.containers.hass.hostAddress}:${toString prometheusPort}";
+      scanInterval = 30;
+    };
 
-      template = [
-        {
-          sensor = [
-            {
-              name = zenoHealthName;
-              unique_id = "dynas_zeno_health";
-              state = "{{ [${
-                lib.concatMapStringsSep ", " (s: "'${s}'") poolStates
-              }][states('${entity "zeno_health_code"}') | int] }}";
-              availability = "{{ states('${entity "zeno_health_code"}') | is_number }}";
-              icon = "{{ 'mdi:database-check' if this.state == 'ONLINE' else 'mdi:database-alert' }}";
-            }
-          ];
-        }
-      ];
+    # one query per sensor: the families fill in the query metadata, the
+    # "Dynas " prefix namespaces the entities
+    prometheusSensors = lib.mapAttrs (
+      id: s:
+      (removeAttrs s [ "entity" ])
+      // {
+        name = name id;
+        unique_id = "dynas_${id}";
+      }
+    ) sensors.all;
+
+    templateSensors.zeno_health = {
+      name = zenoHealthName;
+      unique_id = "dynas_zeno_health";
+      state = "{{ [${
+        lib.concatMapStringsSep ", " (s: "'${s}'") sensors.poolStates
+      }][states('${sensors.all.zeno_health_code.entity}') | int] }}";
+      availability = "{{ states('${sensors.all.zeno_health_code.entity}') | is_number }}";
+      icon = "{{ 'mdi:database-check' if this.state == 'ONLINE' else 'mdi:database-alert' }}";
     };
 
     dashboards.dynas-monitoring = {
@@ -77,12 +63,29 @@ in
       views = import ./dashboard.nix {
         inherit
           lib
+          ha
           sensors
-          entity
           serverPower
+          zenoHealth
           ;
-        zenoHealth = "sensor.${slug zenoHealthName}";
       };
+    };
+
+    # Thread (OTBR) and Matter run on the host, not in a container: they need
+    # direct L2/IPv6 multicast on enp10s0, and HA's existing config entries
+    # already point at this machine (192.168.0.2:8081 and ws://192.168.0.2:5580/ws).
+    thread = {
+      enable = true;
+      # the guide says disable HW flow control for the C6
+      radio = {
+        device = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_58:E6:C5:12:FA:E8-if00";
+        flowControl = false;
+      };
+      backboneInterface = "enp10s0";
+    };
+    matter = {
+      enable = true;
+      primaryInterface = "enp10s0";
     };
   };
 

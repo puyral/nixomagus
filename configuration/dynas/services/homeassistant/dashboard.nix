@@ -1,165 +1,107 @@
 # "Dynas monitoring" dashboard views, built from the sensor definitions so
-# that entity ids and names cannot drift apart.
+# that entity ids and names cannot drift apart: every card is built from a
+# sensor reference (name + entity id, see default.nix) using the card
+# builders of modules/nixos/homeassistant/lib.nix.
 {
   lib,
+  ha,
   sensors,
-  entity,
-  zenoHealth,
   serverPower,
+  zenoHealth,
 }:
 let
+  inherit (ha)
+    heading
+    row
+    gauge
+    tile
+    entities
+    graph
+    logGraph
+    historyGraph
+    view
+    ;
   inherit (sensors) all;
-  byName = lib.sort (a: b: lib.toLower all.${a}.name < lib.toLower all.${b}.name);
-
-  heading = text: {
-    type = "heading";
-    heading = text;
-  };
-  row = cards: {
-    type = "horizontal-stack";
-    inherit cards;
-  };
-  card = type: id: {
-    inherit type;
-    entity = entity id;
-    inherit (all.${id}) name;
-  };
-  gauge = id: max: card "gauge" id // { inherit max; };
-  tile = card "tile";
-  entities = title: ids: {
-    type = "entities";
-    inherit title;
-    show_header_toggle = false;
-    entities = map entity ids;
-  };
-  # One plot per unit: entities with different units end up stacked in the
-  # same card.
-  graph = title: ids: {
-    type = "statistics-graph";
-    inherit title;
-    days_to_show = 1;
-    period = "5minute";
-    stat_types = [
-      "mean"
-      "min"
-      "max"
-    ];
-    chart_type = "line"; # "line" or "bar"
-    entities = map (id: {
-      entity = entity id;
-      inherit (all.${id}) name;
-    }) ids;
-  };
-  logGraph = title: ids: {
-    type = "statistics-graph";
-    inherit title;
-    days_to_show = 1;
-    period = "5minute";
-    stat_types = [
-      "mean"
-      "min"
-      "max"
-    ];
-    chart_type = "line"; # "line" or "bar"
-    entities = map (id: {
-      entity = entity id;
-      inherit (all.${id}) name;
-    }) ids;
-    logarithmic_scale = true;
-  };
+  byName = lib.sort (a: b: lib.toLower a.name < lib.toLower b.name);
 
   nics = lib.attrNames sensors.linkSpeeds;
 in
 [
-  {
+  (view {
     path = "dynas";
     title = "Dynas";
     icon = "mdi:server";
     cards = [
       (heading "System")
       (row [
-        (gauge "cpu_load" 100)
-        (gauge "cpu_usage" 100)
-        (gauge "ram_used" 100)
-        (gauge "root_used" 100)
+        (gauge all.cpu_load 100)
+        (gauge all.cpu_usage 100)
+        (gauge all.ram_used 100)
+        (gauge all.root_used 100)
       ])
-      (tile "ram_free")
+      (tile all.ram_free)
       (graph "CPU & RAM" [
-        "cpu_load"
-        "cpu_usage"
-        "ram_used"
+        all.cpu_load
+        all.cpu_usage
+        all.ram_used
       ])
 
       (heading "Power")
-      {
-        type = "gauge";
-        entity = serverPower;
-        name = "Server power";
-        max = 250;
-      }
-      {
-        type = "history-graph";
-        title = "Server power";
-        hours_to_show = 24;
-        entities = [ serverPower ];
-      }
+      (gauge serverPower 250)
+      (historyGraph "Server power" [ serverPower ])
 
       (heading "Storage")
       (row [
-        (gauge "zeno_used" 100)
-        (tile "zeno_free")
-        (tile "root_free")
+        (gauge all.zeno_used 100)
+        (tile all.zeno_free)
+        (tile all.root_free)
       ])
-      {
-        type = "tile";
-        entity = zenoHealth;
-        name = "Zeno health";
-      }
+      (tile zenoHealth)
       (graph "Free space" [
-        "root_free"
-        "zeno_free"
+        all.root_free
+        all.zeno_free
       ])
       (graph "Disk throughput" [
-        "disk_read"
-        "disk_write"
+        all.disk_read
+        all.disk_write
       ])
 
       (heading "Temperatures")
-      (entities "System & NVMe" (lib.attrNames sensors.hwmonTemps))
-      (graph "Drives (S.M.A.R.T.)" (byName (lib.attrNames sensors.driveTemps)))
+      (entities "System & NVMe" (map (id: all.${id}) (lib.attrNames sensors.hwmonTemps)))
+      (graph "Drives (S.M.A.R.T.)" (byName (map (id: all.${id}) (lib.attrNames sensors.driveTemps))))
 
       (heading "Network")
       (row (
         lib.concatMap (dev: [
-          (gauge "${dev}_in" sensors.linkSpeeds.${dev})
-          (gauge "${dev}_out" sensors.linkSpeeds.${dev})
+          (gauge all."${dev}_in" sensors.linkSpeeds.${dev})
+          (gauge all."${dev}_out" sensors.linkSpeeds.${dev})
         ]) nics
       ))
-      (graph "Inbound" (map (dev: "${dev}_in") nics))
-      (graph "Outbound" (map (dev: "${dev}_out") nics))
+      (graph "Inbound" (map (dev: all."${dev}_in") nics))
+      (graph "Outbound" (map (dev: all."${dev}_out") nics))
 
       (heading "ZFS ARC")
       (row [
-        (gauge "arc_hit_ratio" 100)
-        (gauge "l2arc_hit_ratio" 100)
-        (tile "arc_size")
-        (tile "l2arc_used")
+        (gauge all.arc_hit_ratio 100)
+        (gauge all.l2arc_hit_ratio 100)
+        (tile all.arc_size)
+        (tile all.l2arc_used)
       ])
       (graph "ARC size" [
-        "arc_size"
-        "l2arc_used"
+        all.arc_size
+        all.l2arc_used
       ])
       (logGraph "ARC miss ratio" [
-        "arc_miss_ratio"
-        "l2arc_miss_ratio"
+        all.arc_miss_ratio
+        all.l2arc_miss_ratio
       ])
       (logGraph "ARC hit rate" [
-        "arc_ram_hits"
-        "arc_l2_hits"
+        all.arc_ram_hits
+        all.arc_l2_hits
       ])
 
       (heading "GPU (Arc B580)")
-      (gauge "gpu_frequency" 2800)
+      (gauge all.gpu_frequency 2800)
     ];
-  }
+  })
 ]

@@ -11,11 +11,53 @@ let
   port = 8123;
   configDir = "/var/lib/hass";
   hostTimeZone = config.time.timeZone;
+
+  # configuration.yaml bits generated from the declarative sensor options:
+  # unset (null) metadata is dropped, the unique_id defaults to the sensor id.
+  roundExpr =
+    expr:
+    if cfg.prometheus.round == null then
+      expr
+    else if cfg.prometheus.round == 0 then
+      "round(${expr})"
+    else
+      "round(${expr}, 0.${lib.concatStrings (lib.genList (_: "0") (cfg.prometheus.round - 1))}1)";
+  sensorEntry =
+    id: s:
+    lib.filterAttrs (_: v: v != null) s
+    // {
+      unique_id = if s.unique_id == null then id else s.unique_id;
+    };
+  promQueries = lib.mapAttrsToList (
+    id: s: sensorEntry id s // { expr = roundExpr s.expr; }
+  ) cfg.prometheusSensors;
+  tmplSensors = lib.mapAttrsToList sensorEntry cfg.templateSensors;
+  sensorConfig =
+    lib.optionalAttrs (promQueries != [ ]) {
+      sensor = [
+        {
+          platform = "prometheus_sensor";
+          url = cfg.prometheus.url;
+          scan_interval = cfg.prometheus.scanInterval;
+          queries = promQueries;
+        }
+      ];
+    }
+    // lib.optionalAttrs (tmplSensors != [ ]) {
+      template = [ { sensor = tmplSensors; } ];
+    };
 in
 {
   imports = [ ./options.nix ];
 
   config = lib.mkIf cfg.enable {
+    assertions = lib.optionals (cfg.prometheusSensors != { }) [
+      {
+        assertion = cfg.prometheus.url != null;
+        message = "extra.homeassistant.prometheus.url is required when prometheusSensors is set";
+      }
+    ];
+
     containers.${name} = {
       autoStart = true;
       ephemeral = true;
@@ -86,6 +128,8 @@ in
                     ;
                 }) cfg.dashboards;
               }
+              # declarative sensors (see options.nix)
+              sensorConfig
               cfg.settings
             ];
 
@@ -113,7 +157,8 @@ in
               "systemmonitor"
               "thread"
               "wake_on_lan"
-            ];
+            ]
+            ++ cfg.extraComponents;
 
             customComponents = nixCustomComponents;
 
@@ -183,25 +228,22 @@ in
 
     # Kept on the host rather than in a separate container because Thread (OTBR)
     # and Matter require direct L2/IPv6 multicast, Router Advertisements (RIO),
-    # wpan0 routing, and mDNS on enp10s0, and HA's existing config entries already
-    # point to 192.168.0.2:8081 (OTBR) and ws://192.168.0.2:5580/ws (Matter).
-    services.openthread-border-router = {
+    # wpan0 routing, and mDNS on the backbone interface.
+    services.openthread-border-router = lib.mkIf cfg.thread.enable {
       enable = true;
       web = {
         enable = false;
         listenAddress = "0.0.0.0";
       };
       radio = {
-        device = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_58:E6:C5:12:FA:E8-if00";
-        baudRate = 460800;
-        flowControl = false; # the guide says disable HW flow control for the C6
+        inherit (cfg.thread.radio) device baudRate flowControl;
       };
       openFirewall = true;
-      backboneInterfaces = [ "enp10s0" ];
+      backboneInterfaces = [ cfg.thread.backboneInterface ];
       rest.listenAddress = "0.0.0.0";
     };
 
-    services.matter-server = {
+    services.matter-server = lib.mkIf cfg.matter.enable {
       enable = true;
       # Workaround for nixpkgs 26.11 python-cryptography rejecting malformed CSA DCL PAA certs
       # (extra NULL in TbsCertificate::signature_alg) with ValueError instead of warning.
@@ -211,7 +253,7 @@ in
         ];
       });
       extraArgs = {
-        "primary-interface" = "enp10s0";
+        "primary-interface" = cfg.matter.primaryInterface;
       };
       openFirewall = true;
     };

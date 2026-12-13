@@ -3,21 +3,23 @@
 # exactly one series.
 #
 # Grouped so that the dashboard can iterate over the families:
-# <group>.<id> = <query>; the sensor gets unique_id "dynas_<id>" and name
-# "Dynas <name>".
-{ config, lib }:
+# <family>.<id> = <query>; sensors get unique_id "dynas_<id>" and name
+# "Dynas <name>", and are annotated with their entity id, in default.nix.
+{
+  config,
+  lib,
+  ha,
+}:
 let
+  inherit (ha.prom)
+    gauge
+    percent
+    temperature
+    dataRate
+    ;
+
   GiB = "1073741824";
   TiB = "1099511627776";
-
-  gauge = unit: expr: {
-    inherit expr;
-    unit_of_measurement = unit;
-    state_class = "measurement";
-  };
-  percent = gauge "%";
-  temperature = expr: gauge "°C" expr // { device_class = "temperature"; };
-  dataRate = expr: gauge "Mbit/s" "${expr} * 8 / 1000000" // { device_class = "data_rate"; };
 
   gpuChip = "0000:0f:01_0_0000:10:00_0";
 in
@@ -28,6 +30,18 @@ rec {
     enp13s0 = 10000;
     enp10s0 = 1000;
   };
+
+  # zfs_exporter health codes, in order (the "Zeno health" template sensor
+  # in default.nix maps them to the pool state)
+  poolStates = [
+    "ONLINE"
+    "DEGRADED"
+    "FAULTED"
+    "OFFLINE"
+    "UNAVAIL"
+    "REMOVED"
+    "SUSPENDED"
+  ];
 
   system = {
     # 1 min load average, as a percentage of the CPU count
@@ -59,8 +73,7 @@ rec {
     zeno_free = gauge "TiB" ''zfs_pool_free_bytes{pool="Zeno"} / ${TiB}'' // {
       name = "Zeno free";
     };
-    # zfs_exporter code: 0 online, 1 degraded, 2 faulted, 3 offline,
-    # 4 unavail, 5 removed, 6 suspended (see the "Zeno health" template)
+    # zfs_exporter code: 0 online, 1 degraded, ..., see poolStates above
     zeno_health_code = {
       name = "Zeno health code";
       expr = ''zfs_pool_health{pool="Zeno"}'';
