@@ -11,27 +11,6 @@ let
   openwebuiPort = 8086;
 in
 {
-  networking.nginx.instances = {
-    "openwebui" = {
-      enable = true;
-      port = openwebuiPort;
-      providers = [
-        "dynas"
-        config.vars.gatewayMachine
-      ];
-    };
-    # "pi" = {
-    #   enable = true;
-    #   subdomain = "pi.dynas";
-    #   port = 9456;
-    #   address = "$backend_pi";
-    #   extraConfig = ''
-    #     resolver 127.0.0.53 valid=30s; # Or your LAN DNS / systemd-resolved IP
-    #     set $backend_pi "sandbox.local";
-    #   '';
-    # };
-  };
-
   extra = {
     pi-ops-redirect.enable = true;
     # acme.extraDomains = [ "pi.dynas.puyral.fr" ];
@@ -41,16 +20,15 @@ in
       acceleration = "vulkan";
       data = "${config.params.locations.containers}/llm";
       defaultLLM = "Qwen 4 35B";
-      open-webui = {
-        data = "/var/lib/open-webui"; # <- todo: migrate
-        port = openwebuiPort;
-      };
+      open-webui.port = openwebuiPort;
 
       llama-swap = {
         enable = true;
         llamaCppPackage = pkgs-unstable.llama-cpp-sycl;
         healthCheckTimeout = 300;
         ttl = 300;
+        gpu = true;
+        modelDir = modelsDir;
         models = [
           {
             id = "ministral";
@@ -115,15 +93,16 @@ in
               "--cache-type-v q4_0"
               "--parallel 1"
 
-              "-ncmoe 40" 
-              "--moe-cache-mib ${toString (4*1024)}"
+              "-ncmoe 40"
+              "--moe-cache-mib ${toString (4 * 1024)}"
               "-ot per_layer_token_embd=CPU"
-              "-fa on" "--jinja"
+              "-fa on"
+              "--jinja"
 
-              "--spec-type draft-mtp" 
-              "--spec-draft-n-max 1" 
-              
-              "--load-mode mmap" 
+              "--spec-type draft-mtp"
+              "--spec-draft-n-max 1"
+
+              "--load-mode mmap"
               "--lazy-mode on"
 
               "--ple ${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"

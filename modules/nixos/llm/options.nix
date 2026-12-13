@@ -65,6 +65,34 @@ in
         type = types.int;
       };
 
+      data = mkOption {
+        description = ''
+          Host directory holding the llama-server cache (hf hub downloads,
+          GPU compiler cache), mounted at /data in the container and owned
+          by uid/gid 9601.
+        '';
+        default = "${cfg.data}/llama-cpp";
+        type = types.path;
+      };
+
+      modelDir = mkOption {
+        description = ''
+          Host directory holding the model files. It is bind-mounted
+          read-only into the container at the same path, so `model` entries
+          can keep using absolute host paths.
+        '';
+        default = "${cfg.data}/models";
+        type = types.path;
+      };
+
+      gpu = mkEnableOption "GPU passthrough (bind-mounts /dev/dri/renderD128 into the container)";
+
+      providers = mkOption {
+        description = "Machines that should serve llama.${config.extra.acme.domain} for the llama-swap API";
+        default = [ "dynas" ];
+        type = types.listOf types.str;
+      };
+
       models = mkOption {
         description = "List of models to manage with llama-swap";
         default = [ ];
@@ -160,8 +188,10 @@ in
       };
 
       data = mkOption {
-        # <- same
-        description = "Where to put the models";
+        description = ''
+          Host directory holding the Open WebUI state, mounted at /data in
+          the container and owned by uid/gid 9602.
+        '';
         default = "${cfg.data}/open-webui";
         type = types.path;
       };
@@ -170,6 +200,15 @@ in
         description = "Host for Open WebUI";
         default = "0.0.0.0";
         type = types.str;
+      };
+
+      providers = mkOption {
+        description = "Machines that should serve openwebui.${config.extra.acme.domain}";
+        default = [
+          "dynas"
+          config.vars.gatewayMachine
+        ];
+        type = types.listOf types.str;
       };
     };
   };
