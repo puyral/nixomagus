@@ -73,7 +73,7 @@ rec {
     zeno_free = gauge "TiB" ''zfs_pool_free_bytes{pool="Zeno"} / ${TiB}'' // {
       name = "Zeno free";
     };
-    # zfs_exporter code: 0 online, 1 degraded, ..., see poolStates below
+    # zfs_exporter code: 0 online, 1 degraded, ..., see poolStates above
     zeno_health_code = {
       name = "Zeno health code";
       expr = ''zfs_pool_health{pool="Zeno"}'';

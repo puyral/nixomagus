@@ -8,6 +8,17 @@
 
   options.extra.homeassistant = with lib; {
     enable = mkEnableOption "homeassistant";
+    lib = mkOption {
+      type = types.raw;
+      readOnly = true;
+      default = import ./lib.nix { inherit lib; };
+      defaultText = literalExpression "import ./lib.nix { inherit lib; }";
+      description = ''
+        Helpers to write sensors and dashboards as data (entity ids,
+        prometheus_sensor query fragments, Lovelace card builders), see
+        lib.nix.
+      '';
+    };
     dataDir = mkOption {
       type = types.path;
       default = "${config.params.locations.containers}/homeassistant";
@@ -92,113 +103,112 @@
         Prometheus-backed sensors, evaluated by the prometheus_sensor custom
         component against prometheus.url. Keyed by sensor id; the key doubles
         as the HA unique_id (the sensor identity) unless unique_id is set. The
-        query fragment helpers of modules/nixos/homeassistant/lib.nix fill in
-        the common metadata:
+        query fragment helpers of extra.homeassistant.lib fill in the common
+        metadata:
 
           prometheusSensors.cpu_load = ha.prom.percent "100 * node_load1" // {
             name = "CPU load";
           };
+
+        Any other prometheus_sensor query key is passed through as is.
       '';
       default = { };
       type = types.attrsOf (
-        types.submodule (
-          { name, ... }:
-          {
-            options = {
-              name = mkOption {
-                type = types.str;
-                description = ''
-                  Friendly name; the entity_id is derived from it
-                  (sensor.<slug of name>).
-                '';
-              };
-              unique_id = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-                description = "HA unique id, defaults to the sensor id (the attrset key).";
-              };
-              expr = mkOption {
-                type = types.str;
-                description = "PromQL expression; must return exactly one series.";
-              };
-              unit_of_measurement = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-              };
-              device_class = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-              };
-              state_class = mkOption {
-                type = types.nullOr (
-                  types.enum [
-                    "measurement"
-                    "total"
-                    "total_increasing"
-                  ]
-                );
-                default = null;
-              };
+        types.submodule {
+          freeformType = (pkgs.formats.yaml { }).type;
+          options = {
+            name = mkOption {
+              type = types.str;
+              description = ''
+                Friendly name; the entity_id is derived from it
+                (sensor.<slug of name>).
+              '';
             };
-          }
-        )
+            unique_id = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "HA unique id, defaults to the sensor id (the attrset key).";
+            };
+            expr = mkOption {
+              type = types.str;
+              description = "PromQL expression; must return exactly one series.";
+            };
+            unit_of_measurement = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+            };
+            device_class = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+            };
+            state_class = mkOption {
+              type = types.nullOr (
+                types.enum [
+                  "measurement"
+                  "total"
+                  "total_increasing"
+                ]
+              );
+              default = null;
+            };
+          };
+        }
       );
     };
     templateSensors = mkOption {
       description = ''
         Template sensors (template integration), keyed by sensor id; the key
-        doubles as the HA unique_id unless unique_id is set.
+        doubles as the HA unique_id unless unique_id is set. Any other
+        template sensor key is passed through as is.
       '';
       default = { };
       type = types.attrsOf (
-        types.submodule (
-          { name, ... }:
-          {
-            options = {
-              name = mkOption {
-                type = types.str;
-                description = "Friendly name; the entity_id is derived from it (sensor.<slug of name>).";
-              };
-              unique_id = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-                description = "HA unique id, defaults to the sensor id (the attrset key).";
-              };
-              state = mkOption {
-                type = types.str;
-                description = "Template computing the state.";
-              };
-              availability = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-                description = "Template deciding the availability.";
-              };
-              icon = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-                description = "Icon, plain or template.";
-              };
-              unit_of_measurement = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-              };
-              device_class = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-              };
-              state_class = mkOption {
-                type = types.nullOr (
-                  types.enum [
-                    "measurement"
-                    "total"
-                    "total_increasing"
-                  ]
-                );
-                default = null;
-              };
+        types.submodule {
+          freeformType = (pkgs.formats.yaml { }).type;
+          options = {
+            name = mkOption {
+              type = types.str;
+              description = "Friendly name; the entity_id is derived from it (sensor.<slug of name>).";
             };
-          }
-        )
+            unique_id = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "HA unique id, defaults to the sensor id (the attrset key).";
+            };
+            state = mkOption {
+              type = types.str;
+              description = "Template computing the state.";
+            };
+            availability = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "Template deciding the availability.";
+            };
+            icon = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "Icon, plain or template.";
+            };
+            unit_of_measurement = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+            };
+            device_class = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+            };
+            state_class = mkOption {
+              type = types.nullOr (
+                types.enum [
+                  "measurement"
+                  "total"
+                  "total_increasing"
+                ]
+              );
+              default = null;
+            };
+          };
+        }
       );
     };
     thread = {

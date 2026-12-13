@@ -4,8 +4,8 @@
 # matter of writing data (see configuration/dynas/services/homeassistant for
 # a complete example).
 #
-# Import from a machine configuration:
-#   ha = import (rootDir + "/modules/nixos/homeassistant/lib.nix") { inherit lib; };
+# Exposed to machine configurations as extra.homeassistant.lib:
+#   ha = config.extra.homeassistant.lib;
 { lib, ... }:
 rec {
   ## Entity ids #############################################################
@@ -24,7 +24,6 @@ rec {
   # definitions of a machine once annotated with their entity id (see
   # configuration/dynas/services/homeassistant/default.nix).
   ref = entity: name: { inherit entity name; };
-  refOf = name: ref (entityOf name) name;
 
   ## prometheus_sensor queries ##############################################
 

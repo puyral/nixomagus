@@ -12,8 +12,8 @@ let
   configDir = "/var/lib/hass";
   hostTimeZone = config.time.timeZone;
 
-  # configuration.yaml bits generated from the declarative sensor options; the
-  # optional metadata is not set on every sensor, nulls are dropped.
+  # configuration.yaml bits generated from the declarative sensor options:
+  # unset (null) metadata is dropped, the unique_id defaults to the sensor id.
   roundExpr =
     expr:
     if cfg.prometheus.round == null then
@@ -22,34 +22,16 @@ let
       "round(${expr})"
     else
       "round(${expr}, 0.${lib.concatStrings (lib.genList (_: "0") (cfg.prometheus.round - 1))}1)";
+  sensorEntry =
+    id: s:
+    lib.filterAttrs (_: v: v != null) s
+    // {
+      unique_id = if s.unique_id == null then id else s.unique_id;
+    };
   promQueries = lib.mapAttrsToList (
-    id: s:
-    {
-      name = s.name;
-      unique_id = if s.unique_id == null then id else s.unique_id;
-      expr = roundExpr s.expr;
-    }
-    // (lib.filterAttrs (_: v: v != null) (
-      lib.getAttrs [ "unit_of_measurement" "device_class" "state_class" ] s
-    ))
+    id: s: sensorEntry id s // { expr = roundExpr s.expr; }
   ) cfg.prometheusSensors;
-  tmplSensors = lib.mapAttrsToList (
-    id: s:
-    {
-      name = s.name;
-      unique_id = if s.unique_id == null then id else s.unique_id;
-      inherit (s) state;
-    }
-    // (lib.filterAttrs (_: v: v != null) (
-      lib.getAttrs [
-        "availability"
-        "icon"
-        "unit_of_measurement"
-        "device_class"
-        "state_class"
-      ] s
-    ))
-  ) cfg.templateSensors;
+  tmplSensors = lib.mapAttrsToList sensorEntry cfg.templateSensors;
   sensorConfig =
     lib.optionalAttrs (promQueries != [ ]) {
       sensor = [

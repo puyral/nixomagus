@@ -1,29 +1,24 @@
 # dynas Home Assistant: the container itself (modules/nixos/homeassistant),
 # the dynas monitoring sensors (sensors.nix) and their dashboard
 # (dashboard.nix).
-{
-  config,
-  lib,
-  rootDir,
-  ...
-}:
+{ config, lib, ... }:
 let
   prometheusPort = config.services.prometheus.port;
 
   # shared sensor/dashboard helpers (see modules/nixos/homeassistant/lib.nix)
-  ha = import (rootDir + "/modules/nixos/homeassistant/lib.nix") { inherit lib; };
+  ha = config.extra.homeassistant.lib;
 
   # monitoring data: sensor families, link speeds and pool states
-  sensors0 = import ./sensors.nix { inherit config lib ha; };
+  monitoring = import ./sensors.nix { inherit config lib ha; };
 
   # HA entity naming: "Dynas <name>" (the entity_id derives from the name;
   # a sensor may pin a legacy entity, see sensors.nix)
-  name = id: "Dynas ${sensors0.all.${id}.name}";
+  name = id: "Dynas ${monitoring.all.${id}.name}";
 
   # sensors annotated with their entity id, so the dashboard (and anything
   # else) can reference them as plain data
-  sensors = sensors0 // {
-    all = lib.mapAttrs (id: s: s // { entity = s.entity or (ha.entityOf (name id)); }) sensors0.all;
+  sensors = monitoring // {
+    all = lib.mapAttrs (id: s: s // { entity = s.entity or (ha.entityOf (name id)); }) monitoring.all;
   };
 
   # zigbee2mqtt plug the server is powered through
