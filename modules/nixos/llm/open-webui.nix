@@ -7,12 +7,16 @@
 let
   cfg = config.extra.llm;
 
-  # the llama-swap container's address on the private container network, so
-  # the UI can reach the llama-swap API by name (and by its public domain,
-  # without a nginx round-trip). Null when the llama-swap container is not
-  # enabled. Keep in sync with the nginx instance name "llama" in llama.nix.
-  llamaSwapAddress = config.containers."llama-swap".localAddress or null;
+  # The service runs as a static user inside the container (instead of the
+  # nixpkgs module's DynamicUser) so that its state can live in /data, a
+  # plain bind mount of open-webui.data. The uid is pinned because it owns
+  # files on the host: open-webui.data shows up as owned by ${toString id}.
+  id = 9602;
+
+  # Keep in sync with the nginx instance name "llama" in llama.nix.
   llamaDomain = "llama.${config.extra.acme.domain}";
+  # the host, as seen from the container: its nginx serves llamaDomain
+  hostAddress = config.containers.openwebui.hostAddress;
 in
 {
   config = lib.mkIf (cfg.enable && cfg.open-webui.enable) {
@@ -20,11 +24,7 @@ in
       autoStart = true;
       ephemeral = true;
       bindMounts = {
-        # state dir of the nixpkgs service (also its HOME/DATA_DIR). The
-        # module runs it as a dynamic user with StateDirectory= pointing
-        # there; systemd adopts the (pre-container) ownership recursively at
-        # each start, so no user management is needed.
-        "/var/lib/open-webui" = {
+        "/data" = {
           hostPath = cfg.open-webui.data;
           isReadOnly = false;
         };
@@ -34,19 +34,31 @@ in
         {
           services.open-webui = {
             enable = true;
-            # stateDir keeps the default /var/lib/open-webui, which is the
-            # bind mount above
+            # HOME, working directory and parent of DATA_DIR (/data/data)
+            stateDir = "/data";
             port = cfg.open-webui.port;
             host = cfg.open-webui.host;
           };
 
-          # lets the UI reach the llama-swap API without going through nginx
-          # (plain http, port 8082)
-          networking.hosts = lib.optionalAttrs (llamaSwapAddress != null) {
-            "${llamaSwapAddress}" = [
-              "llama-swap"
-              llamaDomain
-            ];
+          users.users.open-webui = {
+            isSystemUser = true;
+            uid = id;
+            group = "open-webui";
+          };
+          users.groups.open-webui.gid = id;
+
+          systemd.services.open-webui.serviceConfig = {
+            DynamicUser = lib.mkForce false;
+            User = "open-webui";
+            Group = "open-webui";
+            StateDirectory = lib.mkForce "";
+          };
+
+          # llama.<domain> has no public DNS record: resolve it to the host,
+          # so the UI reaches the llama-swap API through nginx (https, valid
+          # certificate)
+          networking.hosts = lib.optionalAttrs cfg.llama-swap.enable {
+            "${hostAddress}" = [ llamaDomain ];
           };
         };
     };
@@ -62,7 +74,7 @@ in
     };
 
     systemd.tmpfiles.rules = [
-      "d ${cfg.open-webui.data} - - - -"
+      "d ${cfg.open-webui.data} 0750 ${toString id} ${toString id} -"
     ];
   };
 }

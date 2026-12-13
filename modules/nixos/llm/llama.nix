@@ -1,6 +1,5 @@
 {
   config,
-  pkgs-unstable,
   lib,
   ...
 }:
@@ -10,6 +9,12 @@ let
   llama-swap-cfg = cfg.llama-swap;
 
   llama-server = lib.getExe' llama-swap-cfg.llamaCppPackage "llama-server";
+
+  # The service runs as a static user inside the container (instead of the
+  # nixpkgs module's DynamicUser) so that its state can live in /data, a
+  # plain bind mount of llama-swap.data. The uid is pinned because it owns
+  # files on the host: llama-swap.data shows up as owned by ${toString id}.
+  id = 9601;
 
   buildModelConfig =
     model:
@@ -44,20 +49,14 @@ in
       bindMounts = {
         # models are referenced by absolute host path in the llama-swap
         # config, so mount the directory at the same path. They stay owned
-        # by whoever put them there: they only need to be readable by the
-        # service's dynamic user (i.e. world readable, like they already
-        # are for the current host service).
+        # by whoever put them there: they only need to be world readable.
         "${llama-swap-cfg.modelDir}" = {
           hostPath = llama-swap-cfg.modelDir;
           isReadOnly = true;
         };
-        # persistent cache for llama-server (hf hub, SYCL IGC cache). The
-        # nixpkgs module points XDG_CACHE_HOME at /var/cache/llama-swap and
-        # runs as a dynamic user; systemd adopts the ownership of
-        # CacheDirectory= paths recursively at each start, so no user
-        # management is needed.
-        "/var/cache/llama-swap" = {
-          hostPath = "${cfg.data}/llama-cpp/cache";
+        # llama-server cache (hf hub downloads, NEO compiler cache)
+        "/data" = {
+          hostPath = llama-swap-cfg.data;
           isReadOnly = false;
         };
       };
@@ -75,15 +74,32 @@ in
             };
           };
 
+          users.users.llama-swap = {
+            isSystemUser = true;
+            uid = id;
+            group = "llama-swap";
+          };
+          users.groups.llama-swap.gid = id;
+
           systemd.services.llama-swap = {
             environment = {
+              XDG_CACHE_HOME = lib.mkForce "/data/cache";
+              LLAMA_CACHE = lib.mkForce "/data/cache/huggingface/hub";
               # Workaround: Intel oneAPI 2026.x (libsycl.so.9) segfaults in
               # PersistentDeviceCodeCache::getItemFromDisc -> getSortedImages when
               # SYCL_CACHE_PERSISTENT=1. Intel compute-runtime (NEO) still caches
               # compiled IGC binaries under $XDG_CACHE_HOME/neo_compiler_cache.
               SYCL_CACHE_PERSISTENT = "0";
             };
-            serviceConfig = lib.optionalAttrs llama-swap-cfg.gpu {
+            serviceConfig = {
+              DynamicUser = lib.mkForce false;
+              User = "llama-swap";
+              Group = "llama-swap";
+              CacheDirectory = lib.mkForce "";
+              # the module sets ProtectSystem=strict
+              ReadWritePaths = [ "/data" ];
+            }
+            // lib.optionalAttrs llama-swap-cfg.gpu {
               # access to the bind-mounted /dev/dri/renderD128. render and
               # video have the same static gids as on the host (same nixpkgs).
               SupplementaryGroups = [
@@ -119,8 +135,7 @@ in
     };
 
     systemd.tmpfiles.rules = [
-      "d ${cfg.data}/llama-cpp - - - -"
-      "d ${cfg.data}/llama-cpp/cache - - - -"
+      "d ${llama-swap-cfg.data} 0750 ${toString id} ${toString id} -"
     ];
   };
 }

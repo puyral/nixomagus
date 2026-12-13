@@ -20,11 +20,7 @@ in
       acceleration = "vulkan";
       data = "${config.params.locations.containers}/llm";
       defaultLLM = "Qwen 4 35B";
-      open-webui = {
-        # keep the existing state dir; it is bind-mounted into the container
-        data = "/var/lib/open-webui";
-        port = openwebuiPort;
-      };
+      open-webui.port = openwebuiPort;
 
       llama-swap = {
         enable = true;
