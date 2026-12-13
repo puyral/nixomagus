@@ -84,7 +84,7 @@ in
           }
           {
             id = "qwen4-35b";
-            aliases = ["Qwen 4 35B"];
+            aliases = ["Qwen 4 35B" "hermes-main"];
             model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
             contextSize = 128 * 1024;
             # nGpuLayers = "all";
