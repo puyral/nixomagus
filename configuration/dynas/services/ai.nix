@@ -83,8 +83,8 @@ in
             ];
           }
           {
-            id = "Qwen 4 35B";
-            aliases = [ "qwen4-35b" ];
+            id = "qwen4-35b";
+            aliases = ["Qwen 4 35B"];
             model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
             contextSize = 128 * 1024;
             # nGpuLayers = "all";
@@ -93,8 +93,10 @@ in
               "--cache-type-v q4_0"
               "--parallel 1"
 
+              "-ub 2048" "-b 2048"
+
               "-ncmoe 40"
-              "--moe-cache-mib ${toString (4 * 1024)}"
+              "--moe-cache-mib ${toString (2 * 1024)}"
               "-ot per_layer_token_embd=CPU"
               "-fa on"
               "--jinja"

@@ -21,6 +21,7 @@
         "wheel"
         "networkmanager"
         "nix-config"
+        "systemd-journal-remote"
       ]; # Enable ‘sudo’ for the user.
       useDefaultShell = true;
       hashedPasswordFile = config.sops.secrets.simon_password_hash.path;
