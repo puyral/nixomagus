@@ -165,4 +165,25 @@ in
         ]);
     };
   };
+
+  # Plain http llama-swap endpoint for the hermes incus container, which maps
+  # llama.local to this host in /etc/hosts.
+  # Hermes only gives an endpoint local treatment (long prefill timeouts)
+  # when its hostname looks local (`*.local`, no dots, private IP literal).
+  # The container address is computed from its index among the containers,
+  # so clients can't pin it themselves.
+  services.nginx.virtualHosts."llama.local".locations."/" = {
+    proxyPass = "http://${
+      config.containers."llama-swap".localAddress
+    }:${toString config.extra.llm.llama-swap.port}";
+    proxyWebsockets = true;
+    extraConfig = ''
+      # stream inference tokens instead of spooling them to disk
+      proxy_buffering off;
+      proxy_request_buffering off;
+      # a request may sit idle while a model is loading or generating
+      proxy_read_timeout 1h;
+      proxy_send_timeout 1h;
+    '';
+  };
 }
