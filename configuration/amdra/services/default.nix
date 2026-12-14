@@ -20,7 +20,10 @@
       backend = "nixos-sandbox";
     };
 
-    incus.enable = true;
+    incus = {
+      enable = true;
+      proxy.enable = true;
+    };
     acme.enable = true;
 
     # quick access: RDP into a headless GNOME session

@@ -160,6 +160,7 @@ in
 
     incus = {
       enable = true;
+      proxy.enable = true;
     };
 
     forgejo = {
