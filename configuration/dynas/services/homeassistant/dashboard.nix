@@ -95,9 +95,9 @@ in
         all.arc_miss_ratio
         all.l2arc_miss_ratio
       ])
-      (logGraph "ARC hit rate" [
-        all.arc_ram_hits
-        all.arc_l2_hits
+      (logGraph "ARC miss rate" [
+        all.arc_misses
+        all.arc_l2_misses
       ])
 
       (heading "GPU (Arc B580)")
