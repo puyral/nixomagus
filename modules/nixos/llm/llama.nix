@@ -61,7 +61,7 @@ in
         };
       };
       config =
-        { ... }:
+        { pkgs, ... }:
         {
           services.llama-swap = {
             enable = true;
@@ -82,6 +82,9 @@ in
           users.groups.llama-swap.gid = id;
 
           systemd.services.llama-swap = {
+            # llama-server's mtmd helper shells out to ffprobe/ffmpeg to decode
+            # media inputs (e.g. webp images, audio, video).
+            path = [ pkgs.ffmpeg-headless ];
             environment = {
               XDG_CACHE_HOME = lib.mkForce "/data/cache";
               LLAMA_CACHE = lib.mkForce "/data/cache/huggingface/hub";
