@@ -115,11 +115,11 @@ rec {
       // {
         name = "L2ARC miss ratio";
       };
-    arc_ram_hits = gauge "1/s" "rate(node_zfs_arc_mfu_hits[5m]) + rate(node_zfs_arc_mru_hits[5m])" // {
-      name = "ARC RAM hits";
+    arc_misses = gauge "1/s" "rate(node_zfs_arc_misses[5m])" // {
+      name = "ARC misses";
     };
-    arc_l2_hits = gauge "1/s" "rate(node_zfs_arc_l2_hits[5m])" // {
-      name = "ARC L2 hits";
+    arc_l2_misses = gauge "1/s" "rate(node_zfs_arc_l2_misses[5m])" // {
+      name = "ARC L2 misses";
     };
     l2arc_used = gauge "GiB" "node_zfs_arc_l2_size / ${GiB}" // {
       name = "L2ARC used";
