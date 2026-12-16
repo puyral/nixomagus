@@ -41,6 +41,7 @@ let
 
         self.nixosModules.default
 
+        (rootDir + /registeries.nix)
         (rootDir + /configuration/commun)
         (rootDir + /configuration + "/${computer.name}")
 
