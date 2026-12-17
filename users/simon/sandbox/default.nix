@@ -13,6 +13,13 @@
       ++ [
         pkgs-self.pi-subagent-control
         pkgs-self.git-worktree-hook-maker
+        # Expose only the pi launcher on PATH, not the whole
+        # ~/.pi/agent/bin directory (which also holds the jailed
+        # find/grep shims). The wrapper execs the installer-managed
+        # shim, so it stays in sync with pi updates.
+        (pkgs.writeShellScriptBin "pi" ''
+          exec "$HOME/.pi/agent/bin/pi" "$@"
+        '')
       ];
     sessionPath = [ "$HOME/.npm-global/bin" ];
     sessionVariables = {
