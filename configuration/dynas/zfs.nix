@@ -1,16 +1,19 @@
 {
+  lib,
   ...
 }:
 {
   boot = {
     supportedFilesystems = [ "zfs" ];
+    # Load the LSI SAS2008 HBA in initrd so Zeno's disks are probed in parallel
+    # with stage 1 instead of blocking zfs-import-Zeno.service in stage 2.
+    initrd.availableKernelModules = [ "mpt3sas" ];
     zfs = {
       extraPools = [ "Zeno" ];
       forceImportRoot = true;
     };
-    kernel.sysctl = {
-      "vfs.zfs.l2arc_rebuild_enabled" = 1;
-    };
+    # OpenZFS on Linux takes module parameters via kernelParams (not FreeBSD sysctl).
+    kernelParams = [ "zfs.l2arc_rebuild_enabled=1" ];
   };
   networking.hostId = "007f0200";
 
@@ -39,6 +42,16 @@
       };
     };
   };
+
+  # Defer persistent catch-up snapshots until after multi-user.target so they
+  # don't compete with container/service startup for ZFS I/O during boot.
+  systemd.services = lib.genAttrs [
+    "zfs-snapshot-frequent"
+    "zfs-snapshot-hourly"
+    "zfs-snapshot-daily"
+    "zfs-snapshot-weekly"
+    "zfs-snapshot-monthly"
+  ] (_: { after = [ "multi-user.target" ]; });
 
   vars.Zeno.mountPoint = "/mnt/Zeno";
 }
