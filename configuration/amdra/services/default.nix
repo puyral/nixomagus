@@ -9,9 +9,21 @@
       enable = true;
     };
 
-    llm.enable = false;
-    pi-ops-redirect = {
+
+    ro-sysadmin = {
       enable = true;
+      user = "hermes";
+      authorizedKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIABEZaBB4pP5YaYG0IjE/x2rXn9rGWaYRjgHBTUOfrf9 hermes"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF8XDys/reg2GYs37Z6qMAjkwOg/1YE3FprWv75EKQ9R simon@sandbox"
+      ];
+      extraGroups = ["systemd-journal-remote"];
+    };
+
+    llm.enable = false;
+
+    pi-ops-redirect = {
+      enable = false;
       # amdra has no systemd-resolved (WARP owns /etc/resolv.conf), so the
       # 127.0.0.53 stub is dead and `sandbox.local` is mDNS-only (unresolvable
       # by nginx's unicast resolver). Use the Incus bridge DNS to resolve the
