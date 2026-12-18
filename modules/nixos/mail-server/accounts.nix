@@ -35,6 +35,7 @@ in
           "github@${domain}"
           "me@${domain}"
           "simon.jeanteur@${domain}"
+          "simon.lafuye@${domain}"
         ];
       };
       "ai@${domain}" = {

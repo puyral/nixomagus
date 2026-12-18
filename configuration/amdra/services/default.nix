@@ -9,7 +9,6 @@
       enable = true;
     };
 
-
     ro-sysadmin = {
       enable = true;
       user = "hermes";
@@ -17,7 +16,7 @@
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIABEZaBB4pP5YaYG0IjE/x2rXn9rGWaYRjgHBTUOfrf9 hermes"
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF8XDys/reg2GYs37Z6qMAjkwOg/1YE3FprWv75EKQ9R simon@sandbox"
       ];
-      extraGroups = ["systemd-journal-remote"];
+      extraGroups = [ "systemd-journal-remote" ];
     };
 
     llm.enable = false;

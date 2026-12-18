@@ -73,11 +73,11 @@
         Files to grant read-only POSIX ACL (`u:<user>:r--`) via systemd-tmpfiles.
       '';
     };
-# # 1. If /home/simon is 0700, allow traverse-only (no listing of /home/simon itself):
-# setfacl -m u:ro-sysadmin:--x /home/simon
+    # # 1. If /home/simon is 0700, allow traverse-only (no listing of /home/simon itself):
+    # setfacl -m u:ro-sysadmin:--x /home/simon
 
-# # 2. Grant recursive read-only (+ default ACL for new files) on specific data dirs:
-# setfacl -R -m u:ro-sysadmin:r-X -m d:u:ro-sysadmin:r-X /home/simon/Documents /mnt/Zeno/media
+    # # 2. Grant recursive read-only (+ default ACL for new files) on specific data dirs:
+    # setfacl -R -m u:ro-sysadmin:r-X -m d:u:ro-sysadmin:r-X /home/simon/Documents /mnt/Zeno/media
 
     sudoWrappers = {
       ss.enable = mkOption {

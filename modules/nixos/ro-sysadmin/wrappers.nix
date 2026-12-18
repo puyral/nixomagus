@@ -173,12 +173,7 @@ let
       ""
       "Privileged read-only wrappers (via sudo):"
     ]
-    ++ (
-      if wrappers == [ ] then
-        [ "  (none enabled)" ]
-      else
-        map (w: "  ${w.summary}") wrappers
-    )
+    ++ (if wrappers == [ ] then [ "  (none enabled)" ] else map (w: "  ${w.summary}") wrappers)
     ++ [
       ""
       "Standard unprivileged diagnostics available:"

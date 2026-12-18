@@ -64,10 +64,7 @@ in
       ++ cfg.extraGroups;
       openssh.authorizedKeys.keys = cfg.authorizedKeys;
       packages =
-        basePackages
-        ++ [ roTools.helpPkg ]
-        ++ (map (w: w.userShim) roTools.wrappers)
-        ++ cfg.extraPackages;
+        basePackages ++ [ roTools.helpPkg ] ++ (map (w: w.userShim) roTools.wrappers) ++ cfg.extraPackages;
     };
 
     # Harden SSH specifically for this account. Placed at the end with `mkAfter`

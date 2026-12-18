@@ -22,7 +22,7 @@ in
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIABEZaBB4pP5YaYG0IjE/x2rXn9rGWaYRjgHBTUOfrf9 hermes"
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF8XDys/reg2GYs37Z6qMAjkwOg/1YE3FprWv75EKQ9R simon@sandbox"
       ];
-      extraGroups = ["systemd-journal-remote"];
+      extraGroups = [ "systemd-journal-remote" ];
     };
 
     llm = {
@@ -94,7 +94,10 @@ in
           }
           {
             id = "qwen4-35b";
-            aliases = ["Qwen 4 35B" "hermes-main"];
+            aliases = [
+              "Qwen 4 35B"
+              "hermes-main"
+            ];
             model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
             contextSize = 128 * 1024;
             # nGpuLayers = "all";
@@ -103,7 +106,8 @@ in
               "--cache-type-v q4_0"
               "--parallel 1"
 
-              "-ub 2048" "-b 2048"
+              "-ub 2048"
+              "-b 2048"
 
               "-ncmoe 40"
               "--moe-cache-mib ${toString (2 * 1024)}"

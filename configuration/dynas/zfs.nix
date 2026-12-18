@@ -45,13 +45,18 @@
 
   # Defer persistent catch-up snapshots until after multi-user.target so they
   # don't compete with container/service startup for ZFS I/O during boot.
-  systemd.services = lib.genAttrs [
-    "zfs-snapshot-frequent"
-    "zfs-snapshot-hourly"
-    "zfs-snapshot-daily"
-    "zfs-snapshot-weekly"
-    "zfs-snapshot-monthly"
-  ] (_: { after = [ "multi-user.target" ]; });
+  systemd.services =
+    lib.genAttrs
+      [
+        "zfs-snapshot-frequent"
+        "zfs-snapshot-hourly"
+        "zfs-snapshot-daily"
+        "zfs-snapshot-weekly"
+        "zfs-snapshot-monthly"
+      ]
+      (_: {
+        after = [ "multi-user.target" ];
+      });
 
   vars.Zeno.mountPoint = "/mnt/Zeno";
 }
