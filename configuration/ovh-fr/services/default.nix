@@ -56,6 +56,7 @@ in
       enable = true;
       extraDomain = "headscale";
     };
+    netbird-server.enable = true;
     authelia.enable = true;
     bitwarden = {
       enable = true;

@@ -9,6 +9,7 @@ let
   address = config.containers.${name}.localAddress;
 
   hscfg = config.extra.headscale;
+  nbcfg = config.extra.netbird-server;
   attrs = {
     inherit
       name
@@ -19,6 +20,7 @@ let
       address
       cfg
       hscfg
+      nbcfg
       ;
   };
 in
@@ -40,7 +42,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    extra.authelia.oidc.secrets = lib.mkIf hscfg.enable (import ./oidc-clients.nix);
+    extra.authelia.oidc.secrets = lib.mkIf (hscfg.enable || nbcfg.enable) (import ./oidc-clients.nix);
 
     containers.${name} = {
       autoStart = true;

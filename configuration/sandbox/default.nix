@@ -13,6 +13,7 @@
 
   # Disable things from commun that we don't need or want
   extra.tailscale.enable = lib.mkForce false;
+  extra.netbird.enable = lib.mkForce false;
   extra.mail.enable = lib.mkForce false;
 
   services.avahi = {

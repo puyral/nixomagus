@@ -45,7 +45,7 @@ creation_rules:
     - *amdra
     - *mydos
 
-  - path_regex: modules/nixos/(headscale|authelia|authentik)/.*\.sops-secret\..*$
+  - path_regex: modules/nixos/(headscale|netbird-server|authelia|authentik)/.*\.sops-secret\..*$
     pgp: *gpg
     age:
     - *ovh-fr

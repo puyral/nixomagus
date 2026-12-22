@@ -3,6 +3,7 @@ attrs@{ config, ... }:
 
   imports = [
     ./headscale.nix
+    ./netbird.nix
   ];
 
   # sops inside the container, decrypting with the host ssh key mounted at /etc/sops

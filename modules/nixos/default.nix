@@ -77,6 +77,8 @@ let
     homeassistant = ./homeassistant;
     pi-ops-redirect = ./pi-ops-redirect;
     music-assistant = ./music-assistant;
+    netbird = ./netbird;
+    netbird-server = ./netbird-server;
     remoteStudio = ./remote-studio;
     remoteLogin = ./remote-login;
     ro-sysadmin = ./ro-sysadmin;

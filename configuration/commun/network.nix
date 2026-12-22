@@ -13,4 +13,6 @@
   };
 
   extra.tailscale.enable = true;
+  # runs next to tailscale for now, see `extra.netbird-server.networkRange`
+  extra.netbird.enable = true;
 }
