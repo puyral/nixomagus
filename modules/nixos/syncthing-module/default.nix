@@ -47,6 +47,9 @@ in
         folders = builtins.mapAttrs (n: folder: {
           id = folder.id;
           syncXattrs = folder.syncXattrs;
+          xattrFilter = {
+            inherit (cfg.xattrFilter) entries maxSingleEntrySize maxTotalSize;
+          };
           path = folder.devices.${name}.path;
           enabled = folder.devices.${name}.enable;
           devices = (with builtins; attrNames (removeAttrs folder.devices [ name ])) ++ folder.extraDevices;

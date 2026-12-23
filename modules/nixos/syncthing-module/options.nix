@@ -54,6 +54,37 @@ in
         "(?d)**/._*"
       ];
     };
+    xattrFilter = {
+      entries = mkOption {
+        type = types.listOf (
+          types.submodule {
+            options = {
+              match = mkOption { type = types.str; };
+              permit = mkOption { type = types.bool; };
+            };
+          }
+        );
+        default = [
+          {
+            match = "system.posix_acl_*";
+            permit = false;
+          }
+          {
+            match = "*";
+            permit = true;
+          }
+        ];
+        description = "xattrFilter entries applied to every synced folder (first-match; unmatched entries are denied once any rule exists).";
+      };
+      maxSingleEntrySize = mkOption {
+        type = types.int;
+        default = 1024;
+      };
+      maxTotalSize = mkOption {
+        type = types.int;
+        default = 4096;
+      };
+    };
     guiAddress = mkOption {
       type = types.str;
       default = "127.0.0.1:8384";
