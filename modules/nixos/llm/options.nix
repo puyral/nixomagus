@@ -32,6 +32,14 @@ in
       default = "/var/lib";
     };
 
+    kv-cache-cache = mkOption {
+      type = types.nullOr types.path;
+      default = null;
+      description = ''
+        The path where to put the kv-cache to disk for faster restarts.
+      '';
+    };
+
     defaultLLM = mkOption {
       type = types.str;
       default = "llama3.2";
@@ -97,56 +105,74 @@ in
         description = "List of models to manage with llama-swap";
         default = [ ];
         type = types.listOf (
-          types.submodule {
-            options = {
-              id = mkOption {
-                description = "Model identifier (used as the key in llama-swap config)";
-                type = types.str;
+          types.submodule (
+            { config, ... }: {
+              options = {
+                id = mkOption {
+                  description = "Model identifier (used as the key in llama-swap config)";
+                  type = types.str;
+                };
+                model = mkOption {
+                  description = "Model name/identifier or path to GGUF file";
+                  type = types.str;
+                };
+                nGpuLayers = mkOption {
+                  description = "Number of GPU layers (-1 for all)";
+                  default = null;
+                  type = types.nullOr types.int;
+                };
+                contextSize = mkOption {
+                  description = "Context size (null for default)";
+                  default = null;
+                  type = types.nullOr types.int;
+                };
+                parallelSequences = mkOption {
+                  description = "Number of parallel sequences (-np option, null for default)";
+                  default = null;
+                  type = types.nullOr types.int;
+                };
+                aliases = mkOption {
+                  description = "Alternative names for the model";
+                  default = [ ];
+                  type = types.listOf types.str;
+                };
+                concurrencyLimit = mkOption {
+                  description = "Maximum concurrent requests";
+                  default = null;
+                  type = types.nullOr types.int;
+                };
+                extraArgs = mkOption {
+                  description = "Additional arguments to pass to llama-server";
+                  default = [ ];
+                  type = types.listOf types.str;
+                };
+                ttl = mkOption {
+                  default = null;
+                  type = types.nullOr types.int;
+                };
+                env = mkOption {
+                  type = types.listOf types.str;
+                  default = [ ];
+                };
+                kv-cache-cache = {
+                  enable = mkEnableOption "kv-cache-cache";
+                  size = mkOption {
+                    type = types.int;
+                    default = 65536;
+                  };
+                  ram-size = mkOption {
+                    type = types.int;
+                    default = 4096;
+                  };
+                  min-tokens = mkOption {
+                    type = types.int;
+                    default = 1024;
+                  };
+                };
               };
-              model = mkOption {
-                description = "Model name/identifier or path to GGUF file";
-                type = types.str;
-              };
-              nGpuLayers = mkOption {
-                description = "Number of GPU layers (-1 for all)";
-                default = null;
-                type = types.nullOr types.int;
-              };
-              contextSize = mkOption {
-                description = "Context size (null for default)";
-                default = null;
-                type = types.nullOr types.int;
-              };
-              parallelSequences = mkOption {
-                description = "Number of parallel sequences (-np option, null for default)";
-                default = null;
-                type = types.nullOr types.int;
-              };
-              aliases = mkOption {
-                description = "Alternative names for the model";
-                default = [ ];
-                type = types.listOf types.str;
-              };
-              concurrencyLimit = mkOption {
-                description = "Maximum concurrent requests";
-                default = null;
-                type = types.nullOr types.int;
-              };
-              extraArgs = mkOption {
-                description = "Additional arguments to pass to llama-server";
-                default = [ ];
-                type = types.listOf types.str;
-              };
-              ttl = mkOption {
-                default = null;
-                type = types.nullOr types.int;
-              };
-              env = mkOption {
-                type = types.listOf types.str;
-                default = [ ];
-              };
-            };
-          }
+              config.kv-cache-cache = {};
+            }
+          )
         );
       };
     };

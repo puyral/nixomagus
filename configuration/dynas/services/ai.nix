@@ -31,6 +31,7 @@ in
       data = "${config.params.locations.containers}/llm";
       defaultLLM = "Qwen 4 35B";
       open-webui.port = openwebuiPort;
+      kv-cache-cache = "/mnt/Zeno/containers/llm-models/kv-cache/";
 
       llama-swap = {
         enable = true;
@@ -100,6 +101,7 @@ in
             ];
             model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
             contextSize = 128 * 1024;
+            kv-cache-cache.enable = true;
             # nGpuLayers = "all";
             extraArgs = [
               "--cache-type-k q8_0"
@@ -109,8 +111,9 @@ in
               "-ub 2048"
               "-b 2048"
 
-              "-ncmoe 40"
-              "--moe-cache-mib ${toString (2 * 1024)}"
+              "--cpu-moe"
+              # "-ncmoe 40"
+              # "--moe-cache-mib ${toString (2 * 1024)}"
               "-ot per_layer_token_embd=CPU"
               "-fa on"
               "--jinja"

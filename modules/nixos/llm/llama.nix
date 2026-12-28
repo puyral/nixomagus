@@ -24,11 +24,23 @@ let
       parallelArg = lib.optionalString (
         model.parallelSequences != null
       ) "-np ${toString model.parallelSequences}";
+      kv-cache-cacheArg =
+        let
+          kvcfg = model.kv-cache-cache;
+        in
+        lib.optionalString kvcfg.enable (
+          lib.concatStringsSep " " [
+            "--cache-ram ${toString kvcfg.ram-size}"
+            "--cache-disk /kv-cache"
+            "--cache-disk-min-tokens ${toString kvcfg.min-tokens}"
+            "--cache-disk-max-size ${toString kvcfg.size}"
+          ]
+        );
       extraArgsStr = lib.concatStringsSep " " model.extraArgs;
     in
     {
       inherit (model) env;
-      cmd = "${llama-server} --port \${PORT} -m ${model.model} ${gpuLayers} ${contextArg} ${parallelArg} ${extraArgsStr} --no-webui";
+      cmd = "${llama-server} --port \${PORT} -m ${model.model} ${gpuLayers} ${contextArg} ${parallelArg} ${extraArgsStr} ${kv-cache-cacheArg} --metrics --no-webui";
       aliases = model.aliases;
       concurrencyLimit = model.concurrencyLimit;
       ttl = if (model.ttl == null) then llama-swap-cfg.ttl else model.ttl;
@@ -50,7 +62,7 @@ in
         # models are referenced by absolute host path in the llama-swap
         # config, so mount the directory at the same path. They stay owned
         # by whoever put them there: they only need to be world readable.
-        "${llama-swap-cfg.modelDir}" = {
+        ${llama-swap-cfg.modelDir} = {
           hostPath = llama-swap-cfg.modelDir;
           isReadOnly = true;
         };
@@ -59,7 +71,13 @@ in
           hostPath = llama-swap-cfg.data;
           isReadOnly = false;
         };
-      };
+      }
+      // (lib.optionalAttrs (cfg.kv-cache-cache != null) {
+        "/kv-cache" = {
+          hostPath = cfg.kv-cache-cache;
+          isReadOnly = false;
+        };
+      });
       config =
         { pkgs, ... }:
         {
