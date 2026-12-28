@@ -1,7 +1,7 @@
 {
   lib,
   config,
-  pkgs-unstable,
+  pkgs,
   pkgs-self,
   ...
 }:
@@ -9,7 +9,7 @@ let
   cfg = config.extra.llm-clients;
   env = {
     LEAN_MCP = lib.mkIf cfg.mcp.lean "${pkgs-self.lean-lsp-mcp}";
-    NIX_MCP = lib.mkIf cfg.mcp.mcp-nix "${pkgs-unstable.mcp-nixos}";
+    NIX_MCP = lib.mkIf cfg.mcp.mcp-nix "${pkgs.mcp-nixos}";
     LSPRANTO_MCP = lib.mkIf cfg.mcp.lspranto "${pkgs-self.lspranto}";
   };
   enabled = cfg.enable && lib.any (n: n) (lib.attrValues cfg.mcp);
@@ -23,7 +23,7 @@ in
       };
       mcp-nix = {
         enable = cfg.mcp.mcp-nix;
-        command = "${pkgs-unstable.mcp-nixos}/bin/mcp-nixos";
+        command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
       };
     };
 

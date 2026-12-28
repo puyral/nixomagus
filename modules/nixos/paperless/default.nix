@@ -171,7 +171,8 @@ in
 
           services.paperless = {
             inherit port user;
-            package = pkgs.paperless-ngx.overrideAttrs (final: prev: { doTest = false; });
+            # Keep all tesseract languages so tesseract, ocrmypdf, and paperless-ngx come from cache.nixos.org
+            tesseractLanguages = null;
             enable = true;
             dataDir = "/data";
             mediaDir = "/media";

@@ -27,6 +27,7 @@ in
 
     llm = {
       enable = true;
+      ollama.enable = false;
       acceleration = "vulkan";
       data = "${config.params.locations.containers}/llm";
       defaultLLM = "Qwen 4 35B";
@@ -93,6 +94,10 @@ in
               "--mmproj ${modelsDir}/mmproj-Qwen3.8-27B-BF16.gguf"
             ];
           }
+          (let
+            context = 256*1024;
+            batch = 4*1024;
+           in
           {
             id = "qwen4-35b";
             aliases = [
@@ -100,19 +105,19 @@ in
               "hermes-main"
             ];
             model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
-            contextSize = 128 * 1024;
-            kv-cache-cache.enable = true;
+            contextSize = context;
+            kv-cache-cache.enable = false; # requires llama-cpp newer than v1.2.0 (--cache-disk)
             # nGpuLayers = "all";
             extraArgs = [
               "--cache-type-k q8_0"
               "--cache-type-v q4_0"
               "--parallel 1"
 
-              "-ub 2048"
-              "-b 2048"
+              "-ub ${toString batch}"
+              "-b ${toString batch}"
 
               "--cpu-moe"
-              # "-ncmoe 40"
+              # "-ncmoe 30"
               # "--moe-cache-mib ${toString (2 * 1024)}"
               "-ot per_layer_token_embd=CPU"
               "-fa on"
@@ -127,7 +132,7 @@ in
               "--ple ${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"
               "--mmproj ${modelsDir}/Qwen-4-35B-unsloth/mmproj-BF16.gguf"
             ];
-          }
+          })
         ];
       };
     };

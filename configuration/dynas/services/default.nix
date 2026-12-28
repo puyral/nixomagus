@@ -1,7 +1,6 @@
 {
   config,
   pkgs,
-  pkgs-unstable,
   ...
 }:
 let
@@ -171,7 +170,6 @@ in
       subdomain = "git";
     };
   };
-  services.ollama.package = pkgs-unstable.ollama-vulkan;
 
   # spin down the idle hot spare: drive-internal standby timer (120 x 5s = 10 min idle)
   # ZFS wakes it automatically when it is needed; smartd skips it thanks to -n standby

@@ -118,7 +118,7 @@ in
               Group = "llama-swap";
               CacheDirectory = lib.mkForce "";
               # the module sets ProtectSystem=strict
-              ReadWritePaths = [ "/data" ];
+              ReadWritePaths = [ "/data" ] ++ lib.optional (cfg.kv-cache-cache != null) "/kv-cache";
             }
             // lib.optionalAttrs llama-swap-cfg.gpu {
               # access to the bind-mounted /dev/dri/renderD128. render and
@@ -157,6 +157,9 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${llama-swap-cfg.data} 0750 ${toString id} ${toString id} -"
-    ];
+    ]
+    ++ lib.optional (
+      cfg.kv-cache-cache != null
+    ) "d ${cfg.kv-cache-cache} 0750 ${toString id} ${toString id} -";
   };
 }
