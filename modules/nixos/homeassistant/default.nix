@@ -216,6 +216,7 @@ in
     };
 
     extra.containers.${name} = {
+      privateNetwork = false;
       nginx = [
         {
           inherit port;
@@ -224,6 +225,17 @@ in
           gzip-bomb.enable = true;
         }
       ];
+    };
+
+    # External Thread border routers advertise Thread OMR prefixes via IPv6
+    # Router Advertisements (RIO) and Matter devices via mDNS on the primary
+    # interface. Keep these active even when host OTBR (cfg.thread) is disabled.
+    networking.firewall.interfaces = lib.mkIf cfg.matter.enable {
+      ${cfg.matter.primaryInterface}.allowedUDPPorts = [ 5353 ];
+    };
+    boot.kernel.sysctl = lib.mkIf cfg.matter.enable {
+      "net.ipv6.conf.${cfg.matter.primaryInterface}.accept_ra" = lib.mkDefault 2;
+      "net.ipv6.conf.${cfg.matter.primaryInterface}.accept_ra_rt_info_max_plen" = lib.mkDefault 64;
     };
 
     # Kept on the host rather than in a separate container because Thread (OTBR)

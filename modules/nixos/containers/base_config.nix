@@ -22,14 +22,14 @@
 
   networking = {
     firewall.enable = false;
-    # Use systemd-resolved inside the container
+    # Use systemd-resolved inside private-network containers
     # Workaround for bug https://github.com/NixOS/nixpkgs/issues/162686
-    useHostResolvConf = lib.mkForce false;
+    useHostResolvConf = lib.mkIf (c_config.privateNetwork or true) (lib.mkForce false);
   };
-  services.resolved.enable = true;
+  services.resolved.enable = c_config.privateNetwork or true;
 
   services.openssh = {
-    enable = true;
+    enable = c_config.privateNetwork or true;
   };
 
   nixpkgs.config.allowUnfree = true;

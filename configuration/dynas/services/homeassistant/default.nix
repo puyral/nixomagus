@@ -32,7 +32,7 @@ in
     enable = true;
 
     prometheus = {
-      url = "http://${config.containers.hass.hostAddress}:${toString prometheusPort}";
+      url = "http://127.0.0.1:${toString prometheusPort}";
       scanInterval = 30;
     };
 
@@ -71,11 +71,11 @@ in
       };
     };
 
-    # Thread (OTBR) and Matter run on the host, not in a container: they need
-    # direct L2/IPv6 multicast on enp10s0, and HA's existing config entries
-    # already point at this machine (192.168.0.2:8081 and ws://192.168.0.2:5580/ws).
+    # Thread border routing is migrating to an external ESPHome Thread Border Router
+    # on Wi-Fi (flip thread.enable to false once it's up); Matter stays on the host
+    # because it needs direct L2/IPv6 multicast and RA routes on enp10s0.
     thread = {
-      enable = true;
+      enable = false;
       # the guide says disable HW flow control for the C6
       radio = {
         device = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_58:E6:C5:12:FA:E8-if00";
@@ -88,7 +88,4 @@ in
       primaryInterface = "enp10s0";
     };
   };
-
-  # Prometheus has no auth: only expose it to the HA container.
-  networking.firewall.interfaces."ve-hass".allowedTCPPorts = [ prometheusPort ];
 }
