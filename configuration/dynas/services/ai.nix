@@ -28,7 +28,7 @@ in
     llm = {
       enable = true;
       ollama.enable = false;
-      acceleration = "vulkan";
+      acceleration = "intel";
       data = "${config.params.locations.containers}/llm";
       defaultLLM = "Qwen 4 35B";
       open-webui.port = openwebuiPort;
@@ -38,7 +38,7 @@ in
         enable = true;
         llamaCppPackage = pkgs-unstable.llama-cpp-sycl;
         healthCheckTimeout = 300;
-        ttl = 300;
+        ttl = 600;
         gpu = true;
         modelDir = modelsDir;
         models = [
@@ -95,9 +95,15 @@ in
             ];
           }
           (let
-            context = 256*1024;
-            batch = 4*1024;
-           in
+            # Verified on pg17989.txt (215,934 tokens) + 512x512 vision on Arc B580 (12 GB):
+            # - 384K / ub 2048 / -ncmoe 38: 351.7 t/s in, 24.4 t/s out, 11,563 MiB VRAM, vision 9.2s
+            # Faster alternative: context = 320 * 1024; batch = 4 * 1024; "--cpu-moe"
+            #   -> 467.4 t/s in, 23.8 t/s out, 11,347 MiB VRAM, vision 9.8s
+            # Lowest-VRAM alternative: context = 256 * 1024; batch = 4 * 1024; "-ncmoe 37"
+            #   -> 368.9–480+ t/s in, 24.5 t/s out, 11,004 MiB VRAM, vision 9.0s
+            context = 384 * 1024;
+            batch = 2 * 1024;
+          in
           {
             id = "qwen4-35b";
             aliases = [
@@ -107,6 +113,12 @@ in
             model = "${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
             contextSize = context;
             kv-cache-cache.enable = false; # requires llama-cpp newer than v1.2.0 (--cache-disk)
+            env = [
+              # SYCL_CACHE_PERSISTENT=0 is already set service-wide in modules/nixos/llm/llama.nix.
+              "GGML_SYCL_ENABLE_GRAPH=1" # Replay decode graph via SYCL Graphs (+~10% tg, +75 MiB VRAM)
+              "GGML_SYCL_LIGHTNING_INDEXER=1" # XMX kernels for Qwen4's QSA indexer (+~3% pp)
+              "GGML_SYCL_SPARSE_FA=1" # Gather only selected KV rows in QSA (+36% tg at 73K depth)
+            ];
             # nGpuLayers = "all";
             extraArgs = [
               "--cache-type-k q8_0"
@@ -116,21 +128,23 @@ in
               "-ub ${toString batch}"
               "-b ${toString batch}"
 
-              "--cpu-moe"
-              # "-ncmoe 30"
-              # "--moe-cache-mib ${toString (2 * 1024)}"
+              # Keep 38/40 MoE layers on CPU, pinning 2 MoE layers on the B580.
+              "-ncmoe 38"
               "-ot per_layer_token_embd=CPU"
               "-fa on"
               "--jinja"
 
-              "--spec-type draft-mtp"
-              "--spec-draft-n-max 1"
+              # Disable MTP speculative decoding: saves ~1.1 GiB VRAM for larger context and
+              # GPU MoE layers while keeping higher deep-context tg on this setup.
+              "--spec-type none"
 
               "--load-mode mmap"
               "--lazy-mode on"
 
               "--ple ${modelsDir}/Qwen-4-35B-unsloth/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"
               "--mmproj ${modelsDir}/Qwen-4-35B-unsloth/mmproj-BF16.gguf"
+              # Keep the 861 MiB vision encoder on CPU: frees ~1.1 GiB VRAM (~9s per image).
+              "--no-mmproj-offload"
             ];
           })
         ];
