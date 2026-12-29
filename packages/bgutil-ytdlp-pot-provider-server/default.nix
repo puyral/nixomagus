@@ -22,7 +22,7 @@ buildNpmPackage {
 
   sourceRoot = "${python3Packages.bgutil-ytdlp-pot-provider.src.name}/server";
 
-  npmDepsHash = "sha256-Qwwi6W+Oeu6ZeLmZP5vEfAKOJyivbULR5mlk7tcVIE8=";
+  npmDepsHash = "sha256-Ffse1RelOmLpfYM50zZ/xqkfy9l2TGYE8CumK0b9cQg=";
 
   nativeBuildInputs = [
     pkg-config

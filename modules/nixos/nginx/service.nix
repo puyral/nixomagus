@@ -132,6 +132,9 @@ let
                     optionalString (if isHosting then !attrs.buffering.hosting else !attrs.buffering.chaining) ''
                       proxy_buffering off;
                       proxy_request_buffering off;
+                      # zstd-nginx-module 0.1.1 hits an infinite 100% userspace CPU loop when
+                      # proxy_buffering is off and an upstream emits an empty flush buffer.
+                      zstd off;
                     ''
                   }
                   ${attrs.extraConfig}
@@ -164,6 +167,9 @@ in
       experimentalZstdSettings = true;
       recommendedGzipSettings = true;
       sslProtocols = "TLSv1.3";
+      appendConfig = ''
+        worker_shutdown_timeout 30s;
+      '';
       commonHttpConfig = mkIf gzipBombEnabled ''
         map $http_accept_encoding $tarpit_file {
           default "${pkgs-self.gzip-bomb}/share/bomb.gz";
