@@ -4,5 +4,6 @@
   extra.llm-clients = {
     enable = true;
     mcp.lean = false;
+    zotero.enable = false;
   };
 }
