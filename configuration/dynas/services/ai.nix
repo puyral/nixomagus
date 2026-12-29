@@ -38,7 +38,7 @@ in
         enable = true;
         llamaCppPackage = pkgs-unstable.llama-cpp-sycl;
         healthCheckTimeout = 300;
-        ttl = 600;
+        ttl = 60*60;
         gpu = true;
         modelDir = modelsDir;
         models = [
