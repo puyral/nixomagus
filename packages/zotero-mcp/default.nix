@@ -21,6 +21,8 @@ let
       d;
 in
 inputs'.zotero-mcp.packages.default.overridePythonAttrs (old: {
+  # names the flake output
+  pname = "zotero-mcp";
   dependencies =
     map fixDependency old.dependencies
     # the `all` extra of upstream's pyproject.toml, which its flake leaves out

@@ -52,6 +52,7 @@
         ./bgutil-ytdlp-pot-provider-server
         ./strata
         ./darktableAiAmd
+        ./zotero-mcp
       ];
 
       pkgsInputs = inputs // {
@@ -95,9 +96,6 @@
           "git-worktree-hook-maker"
           "scd"
         ])
-        // {
-          zotero-mcp = pkgs.callPackage ./zotero-mcp pkgsInputs;
-        }
         // (with inputs'."audio.cpp".packages; {
           audio-cpp-cpu = cpu;
           audio-cpp-vulkan = vulkan;
