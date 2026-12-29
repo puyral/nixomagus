@@ -32,6 +32,9 @@
       ipv6.addresses = [ ];
     };
   };
+  networking.hosts = {
+    "192.168.128.1" = [ "dynas.puyral.fr" ];
+  };
   systemd.services.NetworkManager-wait-online.enable = false;
 
   networking.nat = {
