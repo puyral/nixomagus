@@ -12,6 +12,23 @@ let
   dataDir = cfg.dataDir;
   user = name;
   hostConfig = config;
+  nativeAISettings = lib.optionalAttrs cfg.ai.nativeAI.enable (
+    {
+      PAPERLESS_AI_ENABLED = true;
+      PAPERLESS_AI_LLM_BACKEND = cfg.ai.nativeAI.llmBackend;
+      PAPERLESS_AI_LLM_MODEL = cfg.ai.nativeAI.llmModel;
+    }
+    // lib.optionalAttrs (cfg.ai.nativeAI.llmEndpoint != null) {
+      PAPERLESS_AI_LLM_ENDPOINT = cfg.ai.nativeAI.llmEndpoint;
+    }
+    // lib.optionalAttrs (cfg.ai.nativeAI.llmRequestTimeout != null) {
+      PAPERLESS_AI_LLM_REQUEST_TIMEOUT = cfg.ai.nativeAI.llmRequestTimeout;
+    }
+    // lib.optionalAttrs (cfg.ai.nativeAI.embeddingBackend != null) {
+      PAPERLESS_AI_LLM_EMBEDDING_BACKEND = cfg.ai.nativeAI.embeddingBackend;
+      PAPERLESS_AI_LLM_EMBEDDING_MODEL = cfg.ai.nativeAI.embeddingModel;
+    }
+  );
 in
 {
   options.extra.paperless = with lib; {
@@ -58,6 +75,62 @@ in
         type = types.nullOr types.path;
         default = null;
         description = "File containing the Paperless-ngx API token";
+      };
+    };
+    nativeAI = {
+      enable = mkEnableOption "the built-in paperless-ngx AI (LLM suggestions, document chat, RAG index)";
+      llmBackend = mkOption {
+        type = types.enum [
+          "ollama"
+          "openai-like"
+        ];
+        default = "openai-like";
+        description = "LLM backend for the built-in AI; openai-like works with llama-swap, llama.cpp and vLLM.";
+      };
+      llmEndpoint = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "http://llama.local/v1";
+        description = ''
+          LLM API endpoint. For the openai-like backend this is the OpenAI SDK
+          base URL, so it must include the /v1 path. Null keeps paperless'
+          built-in default (http://localhost:11434 for the ollama backend).
+        '';
+      };
+      llmModel = mkOption {
+        type = types.str;
+        default = config.extra.llm.defaultLLM;
+        description = "Model name sent to the backend; for llama-swap this must be a configured id or alias.";
+      };
+      llmRequestTimeout = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+        description = "Seconds before an LLM request times out. Raise it when the backend cold-loads models (llama-swap TTL).";
+      };
+      embeddingBackend = mkOption {
+        type = types.nullOr (
+          types.enum [
+            "huggingface"
+            "ollama"
+            "openai-like"
+          ]
+        );
+        default = "huggingface";
+        description = ''
+          Embedding backend for the LLM index (RAG). huggingface runs fully
+          local but downloads the model into the data dir on first use. Null
+          disables the index (no document chat or similar-document retrieval).
+        '';
+      };
+      embeddingModel = mkOption {
+        type = types.str;
+        default = "BAAI/bge-m3";
+        description = "Embedding model; pick a multilingual one for non-English corpora (paperless' default is English-only).";
+      };
+      containerHosts = mkOption {
+        type = types.attrsOf (types.listOf types.str);
+        default = { };
+        description = "Extra /etc/hosts entries inside the paperless container, e.g. to resolve the LLM endpoint hostname.";
       };
     };
   };
@@ -115,6 +188,8 @@ in
             "d /media 0750 paperless paperless - -"
             "d /backup 0750 paperless paperless - -"
           ];
+          # /etc/hosts inside the container, e.g. to resolve the LLM endpoint hostname
+          networking.hosts = cfg.ai.nativeAI.containerHosts;
           environment.systemPackages =
             with pkgs;
             [
@@ -200,7 +275,8 @@ in
               PAPERLESS_TRUSTED_PROXIES = hostConfig.containers.${name}.hostAddress;
               PAPERLESS_URL = "https://${name}.${hostConfig.networking.nginx.baseDomain}";
               # PAPERLESS_CSRF_TRUSTED_ORIGINS = "${PAPERLESS_URL},${PAPERLESS_TRUSTED_PROXIES}";
-            };
+            }
+            // nativeAISettings;
             address = "0.0.0.0";
 
             exporter = {

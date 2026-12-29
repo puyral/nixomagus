@@ -53,6 +53,16 @@ in
         tokenFile = config.sops.secrets."paperless/ai_token".path;
         ollamaModel = "mistral";
       };
+      nativeAI = {
+        enable = true;
+        # llama-swap serves Qwen 4 35B (alias of qwen4-35b) behind the host's
+        # nginx llama.local vhost; private-network containers reach the host at
+        # their gateway, which is what llama.local resolves to in the container.
+        llmEndpoint = "http://llama.local/v1";
+        # the 35B model cold-loads from Zeno; match llama-swap's healthCheckTimeout
+        llmRequestTimeout = 300;
+        containerHosts."llama.local" = [ config.containers.paperless.hostAddress ];
+      };
       # backedupDir = "/mnt/Zeno/administratif/paperless";
     };
 
