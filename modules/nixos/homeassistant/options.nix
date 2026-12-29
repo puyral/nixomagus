@@ -237,7 +237,7 @@
       };
     };
     matter = {
-      enable = mkEnableOption "a Matter bridge (python-matter-server) on the host";
+      enable = mkEnableOption "a Matter bridge (matterjs-server) on the host";
       primaryInterface = mkOption {
         type = types.str;
         example = "enp10s0";

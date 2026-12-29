@@ -50,11 +50,16 @@ in
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       # NixOS's ninja calls posix_spawnp("sh", ...), and nixpkgs' esphome module
-      # omits bash/sh from the service PATH, breaking native ESP-IDF builds.
+      # omits bash/sh and common build tools (e.g., patch for micro-opus staging)
+      # from the service PATH, breaking native ESP-IDF builds.
       path = [
         pkgs.bash
         pkgs.gawk
         pkgs.which
+        pkgs.gnupatch
+        pkgs.diffutils
+        pkgs.gnutar
+        pkgs.gzip
       ];
       serviceConfig = {
         ProtectSystem = lib.mkForce "off";

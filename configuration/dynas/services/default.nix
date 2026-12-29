@@ -138,16 +138,11 @@ in
     };
 
     music-assistant = {
-      enable = false;
+      enable = true;
       musicDir = "${zeno}/media/music";
-      snapcast = {
-        subdomain = "snapcast";
-        bluetoothSink.enable = true;
-      };
       providers = [
         "dlna"
         "ytmusic"
-        "snapcast"
         "filesystem_local"
       ];
     };

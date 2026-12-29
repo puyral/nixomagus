@@ -45,7 +45,7 @@ rec {
 
   system = {
     # 1 min load average, as a percentage of the CPU count
-    cpu_load = percent ''100 * node_load1 / count(node_cpu_seconds_total{mode="idle"})'' // {
+    cpu_load = percent ''100 * node_load1 / scalar(count(node_cpu_seconds_total{mode="idle"}))'' // {
       name = "CPU load";
     };
     cpu_usage = percent ''100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))'' // {

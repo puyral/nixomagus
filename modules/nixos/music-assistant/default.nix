@@ -12,12 +12,9 @@ let
   stateDir = "/var/lib/music-assistant";
   useYTMusic = lib.elem "ytmusic" cfg.providers;
 
-  # Internal ports used by Music Assistant and its built-in Snapserver
+  # Internal port used by Music Assistant
   internalPorts = {
     stream = 8097;
-    snapcastStream = 1704;
-    snapcastControl = 1705;
-    snapcastHttp = 1780;
   };
 
   forwardedTcpPorts = [
@@ -26,38 +23,11 @@ let
       containerPort = internalPorts.stream;
     }
   ]
-  ++ lib.optionals cfg.snapcast.enableBuiltinServer [
-    {
-      hostPort = cfg.ports.snapcastStream;
-      containerPort = internalPorts.snapcastStream;
-    }
-    {
-      hostPort = cfg.ports.snapcastControl;
-      containerPort = internalPorts.snapcastControl;
-    }
-    {
-      hostPort = cfg.ports.snapcastHttp;
-      containerPort = internalPorts.snapcastHttp;
-    }
-  ]
   ++ cfg.ports.extraTcpForwards;
-
-  snapserverSources =
-    if cfg.snapcast.sources != [ ] then
-      cfg.snapcast.sources
-    else
-      [ "pipe:///tmp/snapfifo?name=default" ];
-
-  snapserverConf = ''
-    [stream]
-    ${lib.concatMapStringsSep "\n" (src: "source = ${src}") snapserverSources}
-    ${cfg.snapcast.extraConfig}
-  '';
 in
 {
   imports = [
     ./options.nix
-    ./bluetooth.nix
   ];
 
   config = lib.mkIf cfg.enable {
@@ -65,18 +35,18 @@ in
       "d ${cfg.dataDir} 0755 root root -"
     ];
 
-    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall (
-      map (p: p.hostPort) forwardedTcpPorts
-    );
+    networking.firewall = lib.mkIf cfg.openFirewall {
+      allowedTCPPorts = [
+        cfg.ports.stream
+        cfg.ports.sendspin
+      ]
+      ++ map (p: p.hostPort) cfg.ports.extraTcpForwards;
+      allowedUDPPorts = [ 5353 ];
+    };
 
     containers.${name} = {
       autoStart = true;
       ephemeral = true;
-
-      forwardPorts = map (p: {
-        protocol = "tcp";
-        inherit (p) hostPort containerPort;
-      }) forwardedTcpPorts;
 
       bindMounts = {
         "${stateDir}" = {
@@ -89,8 +59,7 @@ in
           hostPath = cfg.musicDir;
           isReadOnly = true;
         };
-      }
-      // cfg.snapcast.extraBindMounts;
+      };
 
       config =
         { pkgs, lib, ... }:
@@ -99,14 +68,6 @@ in
             enable = true;
             openFirewall = cfg.openFirewall;
             providers = cfg.providers;
-          };
-
-          networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall (
-            map (p: p.containerPort) forwardedTcpPorts
-          );
-
-          environment.etc."snapserver.conf" = lib.mkIf cfg.snapcast.enableBuiltinServer {
-            text = snapserverConf;
           };
 
           users.users.music-assistant = {
@@ -148,18 +109,11 @@ in
     };
 
     extra.containers.${name} = {
+      privateNetwork = false;
       nginx = [
         {
           port = uiPort;
           name = cfg.subdomain;
-          enable = true;
-          providers = cfg.nginxProviders;
-        }
-      ]
-      ++ lib.optionals (cfg.snapcast.enableBuiltinServer && cfg.snapcast.subdomain != null) [
-        {
-          port = internalPorts.snapcastHttp;
-          name = cfg.snapcast.subdomain;
           enable = true;
           providers = cfg.nginxProviders;
         }

@@ -150,6 +150,7 @@ in
               "min_max"
               "mobile_app"
               "mqtt"
+              "music_assistant"
               "otbr"
               "radio_browser"
               "shopping_list"
@@ -255,19 +256,14 @@ in
       rest.listenAddress = "0.0.0.0";
     };
 
-    services.matter-server = lib.mkIf cfg.matter.enable {
+    services.matterjs-server = lib.mkIf cfg.matter.enable {
       enable = true;
-      # Workaround for nixpkgs 26.11 python-cryptography rejecting malformed CSA DCL PAA certs
-      # (extra NULL in TbsCertificate::signature_alg) with ValueError instead of warning.
-      package = pkgs.python-matter-server.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          ./skip-invalid-paa-certs.patch
-        ];
-      });
-      extraArgs = {
-        "primary-interface" = cfg.matter.primaryInterface;
-      };
+      listenAddress = "0.0.0.0";
       openFirewall = true;
+      extraArgs = [
+        "--primary-interface=${cfg.matter.primaryInterface}"
+        "--vendorid=4939"
+      ];
     };
   };
 }
