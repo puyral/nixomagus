@@ -13,7 +13,7 @@ in
       enable = true;
       package = pkgs-unstable.antigravity-cli;
       enableMcpIntegration = true;
-      skills = ./skills;
+      inherit (cfg) skills;
     };
   };
 }
