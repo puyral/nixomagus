@@ -67,6 +67,13 @@
       };
     };
 
+    # v0.18.1 and v0.18.2 were pushed from a compromised upstream account and
+    # ran a downloaded binary; review the diff before bumping.
+    zotero-mcp = {
+      url = "github:54yyyu/zotero-mcp/v0.18.0";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     isw-src = {
       url = "github:YoyPa/isw";
       flake = false;

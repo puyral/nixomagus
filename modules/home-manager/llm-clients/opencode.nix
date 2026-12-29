@@ -51,7 +51,7 @@ in
     programs.opencode = {
       enable = true;
       enableMcpIntegration = true;
-      skills = ./skills;
+      inherit (cfg) skills;
       settings = {
         permission =
           (mkAllows [

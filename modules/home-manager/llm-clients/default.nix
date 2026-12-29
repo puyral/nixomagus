@@ -18,9 +18,12 @@ in
     ./gemini.nix
     ./mcp.nix
     ./opencode.nix
+    ./zotero.nix
   ];
 
   config = lib.mkIf cfg.enable {
+    extra.llm-clients.skills.nix-helper = ./skills/nix-helper;
+
     sops.secrets = mkSops [
       "TU-WIEN"
       "MISTRAL"

@@ -607,7 +607,8 @@
         "surface-dtx-daemon-src": "surface-dtx-daemon-src",
         "systems": "systems_2",
         "treefmt-nix": "treefmt-nix",
-        "waybar": "waybar"
+        "waybar": "waybar",
+        "zotero-mcp": "zotero-mcp"
       }
     },
     "rust-flake": {
@@ -915,6 +916,27 @@
       "original": {
         "owner": "Alexays",
         "repo": "Waybar",
+        "type": "github"
+      }
+    },
+    "zotero-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796855769,
+        "narHash": "sha256-rjy3okUFCVGzpnuLPywoNf2niDxGhC8usRGKbsIKTrg=",
+        "owner": "54yyyu",
+        "repo": "zotero-mcp",
+        "rev": "7e5c5b9446db62294dcf77d6d1179b22f29d694c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "54yyyu",
+        "ref": "v0.18.0",
+        "repo": "zotero-mcp",
         "type": "github"
       }
     }

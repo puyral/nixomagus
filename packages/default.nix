@@ -52,6 +52,7 @@
         ./bgutil-ytdlp-pot-provider-server
         ./strata
         ./darktableAiAmd
+        ./zotero-mcp
       ];
 
       pkgsInputs = inputs // {
