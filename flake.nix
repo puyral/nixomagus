@@ -71,7 +71,7 @@
     # ran a downloaded binary; review the diff before bumping.
     zotero-mcp = {
       url = "github:54yyyu/zotero-mcp/v0.18.0";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     isw-src = {
