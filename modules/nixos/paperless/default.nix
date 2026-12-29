@@ -12,6 +12,31 @@ let
   dataDir = cfg.dataDir;
   user = name;
   hostConfig = config;
+  nativeAISettings = lib.optionalAttrs cfg.nativeAI.enable (
+    {
+      PAPERLESS_AI_ENABLED = true;
+      PAPERLESS_AI_LLM_BACKEND = cfg.nativeAI.llmBackend;
+      PAPERLESS_AI_LLM_MODEL = cfg.nativeAI.llmModel;
+    }
+    // lib.optionalAttrs (cfg.nativeAI.llmEndpoint != null) {
+      PAPERLESS_AI_LLM_ENDPOINT = cfg.nativeAI.llmEndpoint;
+    }
+    // lib.optionalAttrs (cfg.nativeAI.llmRequestTimeout != null) {
+      PAPERLESS_AI_LLM_REQUEST_TIMEOUT = cfg.nativeAI.llmRequestTimeout;
+    }
+    // lib.optionalAttrs (cfg.nativeAI.embeddingBackend != null) {
+      PAPERLESS_AI_LLM_EMBEDDING_BACKEND = cfg.nativeAI.embeddingBackend;
+      PAPERLESS_AI_LLM_EMBEDDING_MODEL = cfg.nativeAI.embeddingModel;
+    }
+  );
+  nativeAIServiceConfig = lib.mkIf (cfg.nativeAI.enable && cfg.nativeAI.allowWriteExecuteMemory) {
+    MemoryDenyWriteExecute = lib.mkForce false;
+  };
+  llmLocationConfig = ''
+    proxy_read_timeout 1h;
+    limit_conn paperless_llm ${toString cfg.nativeAI.maxConcurrentRequests};
+    limit_conn_status 429;
+  '';
 in
 {
   options.extra.paperless = with lib; {
@@ -60,8 +85,97 @@ in
         description = "File containing the Paperless-ngx API token";
       };
     };
+    nativeAI = {
+      enable = mkEnableOption "the built-in paperless-ngx AI (LLM suggestions, document chat, RAG index)";
+      llmBackend = mkOption {
+        type = types.enum [
+          "ollama"
+          "openai-like"
+        ];
+        default = "openai-like";
+        description = "LLM backend for the built-in AI; openai-like works with llama-swap, llama.cpp and vLLM.";
+      };
+      llmEndpoint = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "http://llama.local/v1";
+        description = ''
+          LLM API endpoint. For the openai-like backend this is the OpenAI SDK
+          base URL, so it must include the /v1 path. Null keeps paperless'
+          built-in default (http://localhost:11434) and is only allowed with the
+          ollama backend: the openai-like one would fall back to api.openai.com.
+        '';
+      };
+      llmModel = mkOption {
+        type = types.str;
+        default = config.extra.llm.defaultLLM;
+        description = "Model name sent to the backend; for llama-swap this must be a configured id or alias.";
+      };
+      llmRequestTimeout = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+        description = "Seconds before an LLM request times out. Raise it when the backend cold-loads models (llama-swap TTL).";
+      };
+      embeddingBackend = mkOption {
+        type = types.nullOr (
+          types.enum [
+            "huggingface"
+            "ollama"
+            "openai-like"
+          ]
+        );
+        default = "huggingface";
+        description = ''
+          Embedding backend for the LLM index (RAG). huggingface runs fully
+          local but downloads the model into the data dir on first use. Null
+          disables the index (no document chat or similar-document retrieval).
+        '';
+      };
+      embeddingModel = mkOption {
+        type = types.str;
+        default = "BAAI/bge-m3";
+        description = "Embedding model; pick a multilingual one for non-English corpora (paperless' default is English-only).";
+      };
+      allowWriteExecuteMemory = mkOption {
+        type = types.bool;
+        default = cfg.nativeAI.embeddingBackend == "huggingface";
+        defaultText = literalExpression ''embeddingBackend == "huggingface"'';
+        description = ''
+          Set MemoryDenyWriteExecute to false on the paperless web server and
+          task queue. PyTorch generates code at runtime, so the huggingface
+          embedding backend fails with "could not create a primitive" without
+          this. The other backends embed remotely and don't need it.
+        '';
+      };
+      maxConcurrentRequests = mkOption {
+        type = types.ints.positive;
+        default = 2;
+        description = ''
+          How many suggestion and chat requests nginx lets through at once, all
+          users together. Further ones get a 429 instead of queueing on the LLM.
+        '';
+      };
+      containerHosts = mkOption {
+        type = types.attrsOf (types.listOf types.str);
+        default = { };
+        example = literalExpression ''{ "192.168.100.1" = [ "llama.local" ]; }'';
+        description = ''
+          Extra /etc/hosts entries inside the paperless container (IP address to
+          hostnames), e.g. to resolve the LLM endpoint hostname.
+        '';
+      };
+    };
   };
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion =
+          cfg.nativeAI.enable
+          && (cfg.nativeAI.llmBackend == "openai-like" || cfg.nativeAI.embeddingBackend == "openai-like")
+          -> cfg.nativeAI.llmEndpoint != null;
+        message = "extra.paperless.nativeAI: set llmEndpoint when using an openai-like backend, otherwise documents are sent to api.openai.com.";
+      }
+    ];
     containers.${name} = {
       bindMounts = {
         "/data" = {
@@ -115,6 +229,13 @@ in
             "d /media 0750 paperless paperless - -"
             "d /backup 0750 paperless paperless - -"
           ];
+          # /etc/hosts inside the container, e.g. to resolve the LLM endpoint hostname
+          networking.hosts = cfg.nativeAI.containerHosts;
+          # The two units that compute embeddings: the index is built by the
+          # task queue, chat and suggestions embed their query in the web server
+          systemd.services.paperless-web.serviceConfig = nativeAIServiceConfig;
+          systemd.services.paperless-task-queue.serviceConfig = nativeAIServiceConfig;
+
           environment.systemPackages =
             with pkgs;
             [
@@ -200,7 +321,8 @@ in
               PAPERLESS_TRUSTED_PROXIES = hostConfig.containers.${name}.hostAddress;
               PAPERLESS_URL = "https://${name}.${hostConfig.networking.nginx.baseDomain}";
               # PAPERLESS_CSRF_TRUSTED_ORIGINS = "${PAPERLESS_URL},${PAPERLESS_TRUSTED_PROXIES}";
-            };
+            }
+            // nativeAISettings;
             address = "0.0.0.0";
 
             exporter = {
@@ -236,8 +358,45 @@ in
         name = "${name}-ai";
         port = cfg.ai.port;
         enable = true;
-      };
+      }
+      # The LLM endpoints get their own locations: they need a long timeout (the
+      # model may have to load first), which the rest of paperless shouldn't have.
+      # It only covers waiting for paperless; slow clients (slowloris) are still
+      # cut off by nginx' default 60s client_*_timeout.
+      ++ lib.optionals cfg.nativeAI.enable [
+        {
+          name = "${name}-llm-suggestions";
+          subdomain = name;
+          path = "~ ^/api/documents/[0-9]+/ai_suggestions/";
+          inherit port;
+          enable = true;
+          extraConfig = ''
+            ${llmLocationConfig}
+            # paperless finishes the LLM call even when the client is gone: keep
+            # the slot taken until then, so reloading can't pile up requests
+            proxy_ignore_client_abort on;
+          '';
+        }
+        {
+          name = "${name}-llm-chat";
+          subdomain = name;
+          path = "/api/documents/chat/";
+          inherit port;
+          enable = true;
+          extraConfig = ''
+            ${llmLocationConfig}
+            # stream the answer. Not `buffering.hosting = false`, which would also
+            # stop shielding paperless from slow uploads
+            proxy_buffering off;
+            zstd off;
+          '';
+        }
+      ];
     };
+    services.nginx.commonHttpConfig = lib.mkIf cfg.nativeAI.enable ''
+      # one counter for the whole server, not per client
+      limit_conn_zone $server_name zone=paperless_llm:64k;
+    '';
     systemd.tmpfiles.rules = [
       # Same owner as inside the container: the host re-applies this rule on every
       # boot and `switch`, and a root-owned bind mount makes /data unwritable.

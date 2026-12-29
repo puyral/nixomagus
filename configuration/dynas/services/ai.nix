@@ -30,7 +30,7 @@ in
       ollama.enable = false;
       acceleration = "intel";
       data = "${config.params.locations.containers}/llm";
-      defaultLLM = "Qwen 4 35B";
+      defaultLLM = "qwen4-35b";
       open-webui.port = openwebuiPort;
       kv-cache-cache = "/mnt/Zeno/containers/llm-models/kv-cache/";
 
