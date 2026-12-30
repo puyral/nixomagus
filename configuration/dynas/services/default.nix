@@ -55,11 +55,14 @@ in
       };
       nativeAI = {
         enable = true;
-        # llama-swap serves the model (extra.llm.defaultLLM) behind the host's
-        # nginx llama.local vhost; private-network containers reach the host at
-        # their gateway, which is what llama.local resolves to in the container.
+        # llama-swap serves this behind the host's nginx llama.local vhost;
+        # private-network containers reach the host at their gateway, which
+        # is what llama.local resolves to in the container.
         llmEndpoint = "http://llama.local/v1";
-        # the 35B model cold-loads from Zeno; match llama-swap's healthCheckTimeout
+        # Dedicated 100%-GPU burst model tuned for 8 concurrent ~20K-token requests.
+        llmModel = "gemma-4-12B-it-qat-UD-Q4";
+        maxConcurrentRequests = 8;
+        # Keep generous timeout in case llama-swap needs to swap out qwen4-35b first.
         llmRequestTimeout = 300;
         containerHosts.${config.containers.paperless.hostAddress} = [ "llama.local" ];
       };

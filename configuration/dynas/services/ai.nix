@@ -69,8 +69,41 @@ in
             contextSize = 3 * 1024;
           }
           {
+            # Bursty parallel config (Paperless native AI + batch doc analysis scripts).
+            # Verified on Arc B580 (12 GB) with 1x 15.2K doc + 8x simultaneous ~6K docs + vision:
+            # - 8x20K (160K unified) / ub 2048: 490.5 t/s 1x pp, 31.9 t/s 1x tg,
+            #   50.3 t/s agg burst tg (8/8 OK, 116s wall), 11,507 MiB VRAM (709 free), vision 4.3s
+            # Alternative with more headroom: contextSize = 128 * 1024; parallelSequences = 6;
+            #   -> 507.2 t/s 1x pp, 33.1 t/s 1x tg, 54.2 t/s agg (6/6 OK, 84s wall), 10,697 MiB VRAM
+            # Note: mtp-gemma-4-12B-it.gguf is kept alongside the model and doubles single-slot tg
+            # (69 t/s), but leaks VRAM / aborts under --parallel > 1 on llama-cpp 1.2.0.
             id = "gemma-4-12B-it-qat-UD-Q4";
-            model = "${modelsDir}/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf";
+            aliases = [
+              "gemma-4-12b"
+              "gemma4-burst"
+              "paperless"
+            ];
+            model = "${modelsDir}/gemma-4-12B-it-qat/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf";
+            contextSize = 160 * 1024;
+            parallelSequences = 8;
+            env = [
+              "GGML_SYCL_ENABLE_GRAPH=1"
+            ];
+            extraArgs = [
+              "-ngl all"
+              "-fa on"
+              # Unified KV pool shares the 160K window dynamically across the 8 slots.
+              "-kvu"
+              "--jinja"
+              # q8_0/q8_0 beats both f16/f16 (-1.6 GiB VRAM, faster tg) and q8_0/q4_0 (35 vs 19 t/s).
+              "--cache-type-k q8_0"
+              "--cache-type-v q8_0"
+              "-ub 2048"
+              "-b 2048"
+              "--mmproj ${modelsDir}/gemma-4-12B-it-qat/mmproj-BF16.gguf"
+              # Keep the 168 MiB vision encoder on CPU: frees ~334 MiB VRAM, same ~3.7–4.3s/image.
+              "--no-mmproj-offload"
+            ];
           }
           {
             # https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
