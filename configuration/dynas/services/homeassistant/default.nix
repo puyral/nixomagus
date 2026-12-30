@@ -1,6 +1,6 @@
 # dynas Home Assistant: the container itself (modules/nixos/homeassistant),
 # the dynas monitoring sensors (sensors.nix) and their dashboard
-# (dashboard.nix).
+# (dashboard.nix), and the LLM statistics (llm.nix).
 { config, lib, ... }:
 let
   prometheusPort = config.services.prometheus.port;
@@ -28,6 +28,8 @@ let
   zenoHealth = ha.ref (ha.entityOf zenoHealthName) "Zeno health";
 in
 {
+  imports = [ ./llm.nix ];
+
   extra.homeassistant = {
     enable = true;
 

@@ -88,6 +88,9 @@ in
             port = llama-swap-cfg.port;
             settings = {
               healthCheckTimeout = llama-swap-cfg.healthCheckTimeout;
+              # request statistics: the default in-memory store only keeps the
+              # last 1000 requests and loses them on restart
+              store.path = "/data/activity.db";
               models = modelsAttrs;
             };
           };
