@@ -83,6 +83,10 @@ in
         {
           services.llama-swap = {
             enable = true;
+            # `llama-swap -validate` checks that dirname(store.path) (/data) is
+            # writable, which fails inside the Nix build sandbox where the
+            # bind mount does not exist.
+            validateConfigFile = false;
             # package keeps the nixpkgs default (same nixpkgs as the host)
             listenAddress = llama-swap-cfg.host;
             port = llama-swap-cfg.port;
